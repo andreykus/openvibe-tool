@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Claude Code (VibeTool)
+Comment=Launch Claude Code with VibeTool automatic profile following
+Exec=/usr/bin/vibetool-claude
+Icon=utilities-terminal
+Terminal=false
+Categories=Development;
+StartupNotify=false

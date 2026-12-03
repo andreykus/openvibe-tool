@@ -1,0 +1,11 @@
+[Unit]
+Description=VibeTool AU05 input and configuration service
+PartOf=vibetool-voice.target
+
+[Service]
+WorkingDirectory=@SOURCE_ROOT@
+ExecStart=/usr/bin/python3 -m vibetool --config %h/.config/vibetool/hardware-test.json
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=12
+UMask=0077

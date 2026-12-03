@@ -1,0 +1,14 @@
+[Unit]
+Description=VibeTool fcitx5-vinput daemon in Flatpak
+Requires=vibetool-voice-policy.service
+After=vibetool-voice-policy.service
+PartOf=vibetool-voice.target
+
+[Service]
+Type=dbus
+BusName=org.fcitx.Vinput
+ExecStart=/usr/bin/flatpak run --env=PIPEWIRE_REMOTE=pipewire-vibetool --command=/app/addons/Vinput/bin/vinput-daemon org.fcitx.Fcitx5
+ExecStop=/usr/bin/pkill -TERM -x vinput-daemon
+Restart=on-failure
+RestartSec=3
+UMask=0077

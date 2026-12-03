@@ -1,0 +1,7 @@
+[Unit]
+Description=VibeTool Fcitx5 voice input stack
+Wants=vibetool-input.service vibetool-voice-pipewire.service vibetool-voice-policy.service vibetool-vinput.service vibetool-fcitx5.service
+PartOf=graphical-session.target
+
+[Install]
+WantedBy=graphical-session.target

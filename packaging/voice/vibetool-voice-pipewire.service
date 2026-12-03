@@ -1,0 +1,12 @@
+[Unit]
+Description=Isolated VibeTool microphone bridge to PulseAudio
+After=pulseaudio.socket
+PartOf=vibetool-voice.target
+
+[Service]
+Environment=LD_LIBRARY_PATH=%h/.local/opt/vibetool-voice/pipewire/lib/x86_64-linux-gnu
+Environment=PIPEWIRE_REMOTE=pipewire-vibetool
+ExecStart=%h/.local/opt/vibetool-voice/pipewire/bin/pipewire -c %h/.config/vibetool-voice/pipewire.conf
+Restart=on-failure
+RestartSec=3
+UMask=0077

@@ -1,0 +1,3 @@
+#!/bin/sh
+set -eu
+PYTHONPATH=/usr/lib/vibetool exec /usr/bin/python3 -m vibetool.cli_terminal opencode-desktop "$@"

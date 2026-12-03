@@ -1,0 +1,10 @@
+# Ruff gate for the driver and its tests.
+# Only correctness rules: undefined names, unused imports, syntax. Formatting is
+# deliberately not enforced — the existing tree predates any formatter and a
+# cosmetic rewrite would bury real diffs.
+line-length = 160
+target-version = "py38"
+extend-exclude = [".venv", "dist", "build", ".specify", ".opencode", "specs"]
+
+[lint]
+select = ["F", "E9"]

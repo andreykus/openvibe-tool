@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=VibeTool (браузер)
+Comment=Веб-интерфейс настройки Ulanzi AU05
+Exec=/usr/bin/vibetool-open
+Icon=vibetool
+Terminal=false
+Categories=Settings;HardwareSettings;
+StartupNotify=false
+# The Electron shell (vibetool-desktop.desktop) is the single app-grid entry.
+# The browser UI remains available through the tray and `vibetool-open`.
+NoDisplay=true

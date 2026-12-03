@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Codex CLI (VibeTool)
+Comment=Launch Codex CLI with VibeTool automatic profile following
+Exec=/usr/bin/vibetool-codex
+Icon=utilities-terminal
+Terminal=false
+Categories=Development;
+StartupNotify=false

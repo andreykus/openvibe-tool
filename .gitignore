@@ -1,0 +1,27 @@
+__pycache__/
+*.py[cod]
+dist/
+build/
+.venv/
+.coverage
+.env
+.env.*
+!.env.example
+*.log
+
+
+# Local design experiments and reverse-engineering notes
+/model-test/
+/docs/rea/
+/docs/auto-follow-live-test.json
+/docs/ui-parity.md
+/docs/desktop-packaging.md
+/scripts/extract-studio-blocks.py
+/scripts/vinput-test-window.py
+
+# Desktop shell build
+/desktop/node_modules/
+/desktop/dist/
+
+# Local OpenCode commands and workspace state
+/.opencode/

@@ -1,0 +1,13 @@
+[Unit]
+Description=VibeTool isolated audio routing
+Requires=vibetool-voice-pipewire.service
+After=vibetool-voice-pipewire.service
+PartOf=vibetool-voice.target
+
+[Service]
+Environment=LD_LIBRARY_PATH=%h/.local/opt/vibetool-voice/pipewire/lib/x86_64-linux-gnu
+Environment=PIPEWIRE_REMOTE=pipewire-vibetool
+ExecStart=%h/.local/opt/vibetool-voice/pipewire/bin/pipewire-media-session
+Restart=on-failure
+RestartSec=3
+UMask=0077

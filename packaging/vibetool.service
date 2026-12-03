@@ -1,0 +1,16 @@
+[Unit]
+Description=VibeTool — AU05 driver and local web UI
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/vibetool
+EnvironmentFile=-%h/.config/vibetool/service.env
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=12
+UMask=0077
+# Device access and the per-user desktop session are needed. Do not add
+# PrivateDevices or a system/root service here.
+

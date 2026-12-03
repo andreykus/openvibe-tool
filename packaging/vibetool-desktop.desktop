@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=VibeTool
+Comment=Desktop window for the Ulanzi AU05 deck
+Exec=/usr/bin/vibetool-desktop %U
+Icon=vibetool
+Terminal=false
+Categories=Utility;Settings;
+StartupNotify=true
+StartupWMClass=vibetool-desktop

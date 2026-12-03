@@ -1,0 +1,7 @@
+# Scope reads/grabs to AU05. Apply before 73-seat-late.rules evaluates uaccess.
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="fff1", ATTRS{idProduct}=="00dd", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNEL=="hidraw*", ATTRS{idVendor}=="fff1", ATTRS{idProduct}=="00dd", TAG+="uaccess"
+# uinput creates virtual input. uaccess grants the seated user an ACL without a
+# relogin; the group stays as a fallback for sessions where logind is absent.
+SUBSYSTEM=="misc", KERNEL=="uinput", GROUP="vibetool-input", MODE="0660", TAG+="uaccess"
+

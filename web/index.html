@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#222020"><title data-i18n="ui.app_title">VibeTool</title>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/workbench.css"><script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="app-bar">
+    <a class="brand" href="#workspace"><span class="brand-mark" aria-hidden="true"><svg class="mascot" viewBox="0 0 48 48" role="img" aria-hidden="true" focusable="false">
+          <circle cx="12.5" cy="15" r="5" fill="currentColor"/><circle cx="35.5" cy="15" r="5" fill="currentColor"/>
+          <circle cx="12.5" cy="15" r="2.1" fill="#2b2320" opacity=".35"/><circle cx="35.5" cy="15" r="2.1" fill="#2b2320" opacity=".35"/>
+          <rect x="7" y="14" width="34" height="28" rx="13" fill="currentColor"/>
+          <ellipse cx="24" cy="34" rx="11" ry="7" fill="#2b2320" opacity=".10"/>
+          <circle cx="17" cy="26" r="1.8" fill="#2b2320"/><circle cx="31" cy="26" r="1.8" fill="#2b2320"/>
+          <rect x="20" y="31" width="8" height="5" rx="2.5" fill="#2b2320"/>
+          <path d="M24 36v2M24 38c-1.5 1.4-3 1.4-4 1M24 38c1.5 1.4 3 1.4 4 1" stroke="#2b2320" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+          <circle cx="34" cy="15.5" r="3.6" fill="#e8a24a"/><path d="M34 12.2v6.6M30.7 15.5h6.6" stroke="#f6c987" stroke-width="1" opacity=".65"/>
+        </svg></span> <span data-i18n="ui.brand">VibeTool</span></a>
+    <div class="header-status"><span id="dictaphone-indicator" class="dictaphone-indicator" hidden><span class="record-dot" aria-hidden="true"></span><span id="dictaphone-indicator-label"></span></span><span id="connection" role="status"><span data-i18n="ui.connecting"></span></span><span class="mic-status idle" id="mic-indicator" role="status" data-i18n-title="ui.hold_voice_key" title=""><span class="mic-icon" aria-hidden="true"></span><span id="mic-label"><span data-i18n="ui.mic_idle"></span></span></span><span class="battery-status" id="battery-status" data-i18n-title="ui.waiting_battery" title=""><span class="battery-icon" aria-hidden="true"><i id="battery-fill"></i></span><span id="battery">—</span></span></div>
+  </header>
+<div class="app-shell">
+    <aside class="side-nav" data-i18n-aria-label="ui.nav_label" aria-label="">
+      <button data-page="workspace" class="nav-button current"><span>⌨</span><span data-i18n><span data-i18n="ui.keymap"></span></span></button>
+      <button data-page="voice" class="nav-button"><span>◉</span><span data-i18n><span data-i18n="ui.voice_2"></span></span></button>
+      <button data-page="dictaphone" class="nav-button"><span>⏺</span><span data-i18n><span data-i18n="ui.dictaphone"></span></span></button>
+      <button data-page="settings" class="nav-button"><span>⚙</span><span data-i18n><span data-i18n="ui.settings"></span></span></button>
+    </aside>
+  <main>
+    <div id="notice" role="alert" hidden></div>
+    <section id="workspace" class="page">
+      <section class="scene-overview" aria-labelledby="scene-heading">
+        <h2 id="scene-heading"><span data-i18n="ui.profile_presets"></span></h2>
+        <div id="scene-presets" class="scene-grid" role="group" data-i18n-aria-label="ui.select_a_profile_preset" aria-label=""></div>
+        <div class="follow-overview">
+          <div class="follow-overview-copy"><strong><span data-i18n="ui.automatic_application_profiles"></span></strong><span id="home-follow-summary"></span></div>
+          <label class="toggle"><input id="home-follow-enabled" type="checkbox"><span id="home-follow-state"><span data-i18n="ui.off"></span></span></label>
+          <button id="home-follow-details" class="subtle"><span data-i18n="ui.detailed_settings"></span></button>
+        </div>
+      </section>
+      <section class="workbench-panel" data-i18n-aria-label="ui.device_key_configuration" aria-label="">
+      <div class="device-heading"><div><h1>VibeTool <span>AU05</span></h1><p id="active-state"><span data-i18n="msg.ui.loading_config"></span></p></div><label class="toggle"><input id="preview" type="checkbox"><span data-i18n><span data-i18n="ui.preview_learn"></span></span></label></div>
+      <div class="workspace-top">
+        <div class="layer-tools"><span class="muted">Layer</span><div id="layer-tabs" class="segmented"></div><select id="layer" data-i18n-aria-label="ui.edit_layer" aria-label="" hidden></select><span id="layer-name"></span></div>
+        <div class="profile-tools"><label><span data-i18n><span data-i18n="ui.edit_profile"></span></span><select id="profile" data-i18n-aria-label="ui.profile_label" aria-label=""></select></label><button id="add-profile-top" data-i18n><span data-i18n="ui.new_profile"></span></button><button id="delete-profile-top" class="danger" data-i18n><span data-i18n="ui.delete_profile"></span></button><button id="activate" data-i18n><span data-i18n="ui.activate_profile_layer"></span></button></div>
+      </div>
+
+      <div class="rotation-tools"><label for="rotation-mode" data-i18n><span data-i18n="ui.knob_rotation"></span></label><select id="rotation-mode" data-i18n-aria-label="ui.knob_rotation_mode" aria-label=""><option value="custom" disabled data-i18n="ui.custom"></option></select><span id="rotation-hint" class="muted"></span></div>
+      <div id="activation-warning" class="activation-warning" role="status" hidden></div>
+      <div class="device-stage">
+        <div class="control-column left-controls">
+          <div class="control-block" data-block="knob"><div class="control-name" data-i18n><span data-i18n="ui.knob_press"></span></div><div class="gesture-matrix" data-matrix="knob"></div></div>
+          <button class="rotation-control" data-control="ccw"><span class="rotation-icon">↶</span><span><small data-i18n><span data-i18n="ui.counterclockwise"></span></small><strong data-summary="ccw">—</strong></span><span class="rotation-count" id="ccw-count">0</span></button>
+          <button class="rotation-control" data-control="cw"><span class="rotation-icon">↷</span><span><small data-i18n><span data-i18n="ui.clockwise"></span></small><strong data-summary="cw">—</strong></span><span class="rotation-count" id="cw-count">0</span></button>
+        </div>
+        <div class="hardware-wrap"><div class="device studio-device" data-i18n-aria-label="ui.device_layout" aria-label="">
+          <span class="hardware-logo">ulanzi</span><div class="speaker-grille"><i></i><i></i><i></i><i></i><i></i></div>
+          <button class="physical dial" data-control="knob" data-i18n-aria-label="ui.knob_press" aria-label=""><span class="dial-face"><i></i><i></i><i></i><i></i></span><span class="dial-label">◉</span></button>
+          <div class="hardware-keys"><button class="physical key-top" data-control="top" data-i18n-aria-label="ui.top_key" aria-label=""><span>◉</span></button><button class="physical key-middle" data-control="middle" data-i18n-aria-label="ui.middle_key" aria-label=""><span>↵</span></button><button class="physical key-bottom" data-control="bottom" data-i18n-aria-label="ui.bottom_key" aria-label=""><span>×</span></button></div>
+          <span class="device-led"></span>
+        </div></div>
+        <div class="control-column right-controls">
+          <div class="control-block" data-block="top"><div class="control-name" data-i18n><span data-i18n="ui.top_key"></span></div><div class="gesture-matrix" data-matrix="top"></div></div>
+          <div class="control-block" data-block="middle"><div class="control-name" data-i18n><span data-i18n="ui.middle_key"></span></div><div class="gesture-matrix" data-matrix="middle"></div></div>
+          <div class="control-block" data-block="bottom"><div class="control-name" data-i18n><span data-i18n="ui.bottom_key"></span></div><div class="gesture-matrix" data-matrix="bottom"></div></div>
+        </div>
+      </div>
+      <div class="live-strip"><span class="live-dot"></span><span id="last-input"><span data-i18n="msg.ui.last_input_waiting"></span></span><button id="reset-input" class="text-button" data-i18n><span data-i18n="ui.reset_counts"></span></button><label class="check simulation-toggle"><input id="simulate-input" type="checkbox"><span data-i18n><span data-i18n="ui.simulate_input"></span></span></label></div>
+      </section>
+      <section class="binding-panel" data-i18n-aria-label="ui.action_editor" aria-label="">
+      <div class="selection-bar"><div><span class="muted" data-i18n><span data-i18n="ui.editing"></span></span><strong id="control-title"><span data-i18n="ui.top_key"></span></strong><span class="selection-chevron">›</span><span id="gesture-title"><span data-i18n="ui.single"></span></span><span id="mapping-label" class="mapping-label">—</span></div><div id="output-options"></div></div>
+      <section class="action-workspace">
+        <div class="palette"><div class="palette-head"><div id="palette-tabs" class="palette-tabs" role="tablist" data-i18n-aria-label="ui.action_categories" aria-label=""></div><input id="key-search" type="search" data-i18n-placeholder="ui.search_keys_or_actions" placeholder="" data-i18n-aria-label="ui.search_keys_or_actions" aria-label=""></div><div id="palette-content"></div></div>
+        <div class="action-inspector"><div class="inspector-heading"><span data-i18n><span data-i18n="ui.action_settings"></span></span><span id="binding-kind"></span></div><div id="bindings"></div><details class="learning"><summary data-i18n><span data-i18n="ui.learn_device_input"></span></summary><p class="muted" data-i18n><span data-i18n="ui.enable_preview_press_a_physical_control_then_map"></span></p><code id="raw-signal"><span data-i18n="ui.waiting_for_input"></span></code><button id="learn" data-i18n><span data-i18n="ui.map_to_selected_control"></span></button></details></div>
+      </section>
+      <div class="save-bar"><div><span id="dirty"><span data-i18n="ui.configuration_loaded"></span></span></div><div><button id="discard" class="text-button" data-i18n><span data-i18n="ui.discard_changes"></span></button><button id="save" class="primary" data-i18n><span data-i18n="ui.save_to_this_computer"></span></button></div></div>
+      </section>
+    </section>
+    <section id="voice" class="panel page" hidden>
+      <div class="section-title"><div><h2><span data-i18n="ui.voice_input"></span></h2><p><span data-i18n="ui.assign_push_to_talk_confirm_and_cancel_actio_2"></span></p></div><span class="pill" id="voice-status"><span data-i18n="ui.idle"></span></span></div>
+      <div class="settings-card voice-engines"><div class="card-heading"><h3 data-i18n="ui.voice_models"></h3><span class="pill" id="voice-install-status">—</span></div><p class="muted" data-i18n="ui.voice_models_note"></p><p class="muted" id="voice-focus"></p><div id="voice-model-list" class="voice-model-list"></div></div>
+      <div class="form-grid">
+        <label><span data-i18n="ui.transcription_backend"></span><select id="voice-backend"><option value="command" data-i18n="ui.external_program"></option><option value="vosk" data-i18n="ui.backend_vosk"></option><option value="whisper" data-i18n="ui.offline_whisper_cpp"></option><option value="sherpa" data-i18n="ui.backend_sherpa"></option><option value="gigaam" data-i18n="ui.backend_gigaam"></option><option value="api" data-i18n="ui.compatible_transcription_api"></option></select></label>
+        <label><span data-i18n="ui.microphone_pulseaudio_source"></span><input id="voice-source" data-i18n-placeholder="ui.leave_blank_for_the_default_microphone" placeholder=""></label>
+        <label><span data-i18n="ui.language"></span><input id="voice-language" placeholder="auto / ru / en / zh"></label>
+        <label><span data-i18n="ui.maximum_recording_seconds_120"></span><input id="voice-max" type="number" min="1" max="120"></label>
+        <label><span data-i18n="ui.transcription_timeout_seconds"></span><input id="voice-timeout" type="number" min="1" max="900"></label>
+        <label class="check"><input id="voice-auto" type="checkbox"><span data-i18n="ui.deliver_text_automatically"></span></label>
+      </div>
+      <div id="backend-command" class="backend-fields"><label><span data-i18n="ui.command_arguments_json_array"></span><input id="voice-command" placeholder='["/path/to/transcriber", "{audio}"]'></label><p class="muted"><span data-i18n="ui.pass_the_audio_path_with_audio_the_program_write"></span></p></div>
+      <div id="backend-vosk" class="backend-fields"><div class="form-grid"><label><span data-i18n="ui.vosk_python"></span><input id="voice-vosk-python" placeholder="auto"></label><label><span data-i18n="ui.vosk_model"></span><input id="voice-vosk-model" placeholder="auto"></label></div><p class="muted"><span data-i18n="ui.vosk_note"></span></p></div>
+      <div id="backend-whisper" class="backend-fields"><div class="form-grid"><label><span data-i18n="ui.whisper_cpp_executable"></span><input id="voice-executable" placeholder="whisper-cli"></label><label><span data-i18n="ui.absolute_model_path"></span><input id="voice-model-path" placeholder="/path/to/ggml-small-q5_1.bin"></label></div><p class="muted"><span data-i18n="ui.cpu_is_the_default_install_whisper_cpp_and_a_mul"></span></p></div>
+      <div id="backend-sherpa" class="backend-fields"><div class="form-grid"><label><span data-i18n="ui.sherpa_executable"></span><input id="voice-sherpa-executable" placeholder="sherpa-onnx-offline"></label><label><span data-i18n="ui.sherpa_model_dir"></span><input id="voice-sherpa-model-dir" placeholder="/opt/sherpa-model-ru"></label></div><p class="muted"><span data-i18n="ui.sherpa_note"></span></p></div>
+      <div id="backend-gigaam" class="backend-fields"><div class="form-grid"><label><span data-i18n="ui.gigaam_model_dir"></span><input id="voice-gigaam-model" placeholder="auto"></label><label><span data-i18n="ui.gigaam_python"></span><input id="voice-gigaam-python" placeholder="auto"></label><label><span data-i18n="ui.gigaam_mode"></span><select id="voice-gigaam-mode"><option value="onnx" data-i18n="ui.gigaam_mode_onnx"></option><option value="runtime" data-i18n="ui.gigaam_mode_runtime"></option></select></label><label><span data-i18n="ui.gigaam_device"></span><select id="voice-gigaam-device"><option value="cpu" data-i18n="ui.gigaam_device_cpu"></option><option value="cuda" data-i18n="ui.gigaam_device_cuda"></option></select></label></div><p class="muted"><span data-i18n="ui.gigaam_note"></span></p></div>
+      <div id="backend-api" class="backend-fields"><div class="form-grid"><label><span data-i18n="ui.transcription_endpoint"></span><input id="voice-api-url" type="url"></label><label><span data-i18n="ui.model"></span><input id="voice-api-model"></label><label><span data-i18n="ui.api_key_environment_variable"></span><input id="voice-api-env"></label></div><p class="muted"><span data-i18n="ui.credentials_are_read_only_from_the_daemon_enviro"></span></p></div>
+      <div class="voice-test"><button id="record"><span data-i18n="ui.test_recording"></span></button><button id="stop-record"><span data-i18n="ui.stop_transcribe"></span></button><button id="confirm-voice"><span data-i18n="ui.confirm_text"></span></button><button id="cancel-voice" class="subtle"><span data-i18n="ui.cancel"></span></button></div>
+      <p class="muted"><span data-i18n="ui.voice_test_note"></span></p>
+      <p class="muted" id="voice-recorder" aria-live="polite"></p>
+      <textarea id="voice-result" rows="3" readonly data-i18n-aria-label="ui.voice_transcript_result" aria-label="" data-i18n-placeholder="ui.transcription_will_appear_here" placeholder=""></textarea>
+      <button id="copy-result" class="subtle"><span data-i18n="ui.copy_result"></span></button>
+    </section>
+    <section id="dictaphone" class="panel page" hidden>
+      <div class="section-title"><div><h2><span data-i18n="ui.dictaphone"></span></h2><p><span data-i18n="ui.dictaphone_description"></span></p></div><button id="dictaphone-profile" class="subtle"><span data-i18n="ui.dictaphone_profile"></span></button></div>
+      <div class="settings-card dictaphone-card">
+        <div class="dictaphone-live">
+          <button id="dictaphone-toggle" class="primary dictaphone-record" type="button"><span class="record-dot" aria-hidden="true"></span><span id="dictaphone-toggle-label"><span data-i18n="ui.dictaphone_start"></span></span></button>
+          <div class="dictaphone-readout"><strong id="dictaphone-state"><span data-i18n="ui.idle"></span></strong><span id="dictaphone-timer">00:00</span></div>
+        </div>
+        <div class="form-grid"><label><span data-i18n="ui.dictaphone_backend"></span><select id="dictaphone-backend"></select></label><label><span data-i18n="ui.dictaphone_search"></span><input id="dictaphone-search" type="search"></label></div>
+      </div>
+      <div id="recordings" class="recording-list" aria-live="polite"></div>
+    </section>
+    <section id="settings" class="panel page" hidden> class="panel page" hidden>
+      <div class="section-title"><div><h2><span data-i18n="ui.device_profiles"></span></h2></div><button id="refresh-device" class="subtle"><span data-i18n="ui.reconnect_device"></span></button></div>
+<div class="settings-card preset-section"><div class="card-heading"><h3><span data-i18n="ui.profile_presets"></span></h3><span class="pill">WorkBuddy / CLI</span></div><div class="preset-options"><label class="check"><input id="preset-voice" type="checkbox" checked><span data-i18n="ui.keep_the_active_voice_binding"></span></label><span><span data-i18n="ui.editable_profiles_for_workbuddy_and_cli_tools"></span></span></div><div id="preset-cards" class="preset-grid"></div></div><div id="follow-settings" class="settings-card follow-section" tabindex="-1"><div class="card-heading"><h3><span data-i18n="ui.automatic_application_profiles"></span></h3><label class="toggle"><input id="follow-enabled" type="checkbox"><span><span data-i18n="ui.enable_automatic_switching"></span></span></label></div>
+      <p class="follow-description"><span data-i18n="ui.use_the_bound_profile_for_the_focused_applicatio"></span></p>
+      <div class="form-grid"><label><span data-i18n="ui.default_profile"></span><select id="follow-default"></select></label><label><span data-i18n="ui.default_layer"></span><select id="follow-default-layer"><option value="0">Layer 0</option><option value="1">Layer 1</option><option value="2">Layer 2</option><option value="3">Layer 3</option></select></label></div>
+      <div class="follow-live"><span class="pill" id="follow-status"><span data-i18n="ui.off"></span></span><span id="follow-current"><span data-i18n="ui.updates_when_the_focused_application_changes"></span></span></div><p id="follow-availability" role="status"></p>
+      <div class="toolbar"><button id="follow-refresh"><span data-i18n="ui.refresh_windows"></span></button><select id="follow-window" data-i18n-aria-label="ui.open_windows" aria-label=""><option value="" data-i18n="ui.select_an_open_application_window"></option></select><button id="follow-bind"><span data-i18n="ui.bind_selected_window"></span></button></div>
+      <div id="follow-rules"></div><p id="follow-empty"><span data-i18n="ui.no_application_bindings"></span></p><div class="toolbar"><button id="follow-add" class="subtle"><span data-i18n="ui.add_matching_rule"></span></button><button id="follow-cli"><span data-i18n="ui.set_up_cli_following"></span></button></div>
+      <details><summary>Codex CLI / Claude Code / OpenCode</summary><p><span data-i18n="ui.launch_a_dedicated_terminal_below_for_matching_t"></span></p><div class="toolbar"><button id="launch-codex"><span data-i18n="ui.launch_codex_cli"></span></button><button id="launch-claude"><span data-i18n="ui.launch_claude_code"></span></button><button id="launch-opencode"><span data-i18n="ui.launch_opencode"></span></button><button id="launch-opencode-desktop"><span data-i18n="ui.launch_opencode_desktop"></span></button></div></details>
+      </div><div class="settings-card"><h3 data-i18n><span data-i18n="ui.appearance"></span></h3><div class="form-grid"><label><span data-i18n><span data-i18n="ui.theme"></span></span><select id="theme"><option value="dark" data-i18n="ui.theme_dark"></option><option value="light" data-i18n="ui.theme_light"></option><option value="system" data-i18n="ui.theme_system"></option></select></label><label><span data-i18n><span data-i18n="ui.interface_language"></span></span><select id="language"><option value="zh" data-i18n="ui.language_zh"></option><option value="en">English</option><option value="ru">Русский</option></select></label><label><span data-i18n><span data-i18n="ui.accent"></span></span><select id="accent"><option value="amber" data-i18n="ui.accent_amber"></option><option value="green" data-i18n="ui.accent_green"></option><option value="blue" data-i18n="ui.accent_blue"></option><option value="violet" data-i18n="ui.accent_violet"></option><option value="rose" data-i18n="ui.accent_rose"></option></select></label></div></div><div class="settings-card"><h3 data-i18n><span data-i18n="ui.workspace_profiles"></span></h3><div class="form-grid"><label><span data-i18n><span data-i18n="ui.profile_name"></span></span><input id="profile-name"></label></div><div class="toolbar"><button id="rename-profile" data-i18n><span data-i18n="ui.rename_profile"></span></button><button id="add-profile" data-i18n><span data-i18n="ui.duplicate_profile"></span></button><button id="delete-profile" class="danger" data-i18n><span data-i18n="ui.delete_profile"></span></button><button id="rename-layer" data-i18n><span data-i18n="ui.rename_layer"></span></button><button id="cancel" class="danger" data-i18n><span data-i18n="ui.stop_all_actions"></span></button></div></div><div class="settings-card"><h3 data-i18n><span data-i18n="ui.device_status"></span></h3><div id="device-cards" class="device-cards"></div><div class="lighting-panel"><div class="card-heading"><h3><span data-i18n="ui.lighting"></span></h3><span id="light-status" role="status"><span data-i18n="ui.waiting_for_device_2"></span></span></div><div class="form-grid"><label><span data-i18n="ui.light_mode"></span><select id="light-mode"><option value="1" data-i18n="ui.all_on"></option><option value="0" data-i18n="ui.all_off"></option><option value="2" data-i18n="ui.work_mode"></option></select></label><label><span data-i18n="ui.brightness_in_all_on_mode"></span><input id="light-brightness" type="range" min="0" max="20" step="1"><output id="light-brightness-value">—</output></label></div><div class="toolbar"><button id="apply-light"><span data-i18n="ui.apply_lighting"></span></button><button id="read-device" class="subtle"><span data-i18n="ui.refresh_battery_lighting"></span></button></div><p id="light-feedback" role="status"></p></div></div>
+      <div class="form-grid">
+        <label><span data-i18n="ui.double_press_window_ms"></span><input id="double-ms" type="number" min="100" max="1000"></label>
+        <label class="window-field"><span data-i18n="ui.long_press_threshold_ms"></span><span class="field-row"><input id="hold-ms" type="range" min="200" max="3000" step="50"><output id="hold-ms-value" for="hold-ms">500</output></span></label>
+        <label class="window-field"><span data-i18n="ui.pulse_window_ms"></span><span class="field-row"><input id="pulse-ms" type="range" min="50" max="1000" step="10"><output id="pulse-ms-value" for="pulse-ms">200</output></span></label>
+        <label><span data-i18n="ui.au05_serial_optional"></span><input id="device-serial"></label>
+        <label><span data-i18n="ui.usb_path_optional_e_g_3_9_4"></span><input id="device-path"></label>
+      </div>
+      <div class="toolbar"><button id="export"><span data-i18n="ui.export_configuration"></span></button><label class="file-button"><span data-i18n="ui.import_configuration"></span><input id="import" type="file" accept=".json,application/json"></label><button id="reload" class="subtle"><span data-i18n="ui.discard_reload"></span></button></div>
+      <details><summary><span data-i18n="ui.advanced_configuration_json"></span></summary><p class="muted"><span data-i18n="ui.macro_steps_help"></span></p><textarea id="config-json" rows="16" spellcheck="false" data-i18n-aria-label="ui.full_config_json" aria-label=""></textarea><button id="apply-json"><span data-i18n="ui.apply_json_to_draft"></span></button></details>
+      <details><summary><span data-i18n="ui.capabilities_diagnostics"></span></summary><pre id="diagnostics"></pre></details>
+      <details><summary><span data-i18n="ui.recent_events"></span></summary><pre id="events" aria-live="off"></pre></details>
+    </section>
+
+  </main>
+  </div>
+  <dialog id="library-dialog"><form id="library-form"><div class="dialog-head"><h2 id="library-title"></h2><button id="close-library" type="button" class="text-button" data-i18n-aria-label="ui.close" aria-label="">×</button></div><label><span data-i18n><span data-i18n="ui.action_name"></span></span><input id="library-name" maxlength="100" required></label><div id="library-editor"></div><p id="library-error" class="error-text" role="alert"></p><div class="dialog-actions"><button type="button" id="cancel-library" data-i18n><span data-i18n="ui.cancel"></span></button><button type="submit" class="primary" data-i18n><span data-i18n="ui.save_to_library"></span></button></div></form></dialog>
+</body></html>

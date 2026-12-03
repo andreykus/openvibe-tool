@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=OpenCode (VibeTool)
+Comment=Launch OpenCode with VibeTool automatic profile following
+Exec=/usr/bin/vibetool-opencode
+Icon=utilities-terminal
+Terminal=false
+Categories=Development;
+StartupNotify=false

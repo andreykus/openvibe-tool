@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+if [ "$1" = configure ]; then
+    if ! getent group vibetool-input >/dev/null; then
+        addgroup --system vibetool-input
+    fi
+    modprobe uinput || true
+    udevadm control --reload-rules || true
+    udevadm trigger --subsystem-match=misc --sysname-match=uinput || true
+    # uaccess plus an explicit ACL for the installing user: no relogin needed.
+    user=${SUDO_USER:-}
+    if [ -z "$user" ] && [ -n "${PKEXEC_UID:-}" ]; then
+        user=$(getent passwd "$PKEXEC_UID" | cut -d: -f1 || true)
+    fi
+    if [ -n "$user" ]; then
+        if command -v setfacl >/dev/null 2>&1; then
+            setfacl -m "u:$user:rw" /dev/uinput || true
+        fi
+        uid=$(id -u "$user")
+        runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+            systemctl --user stop vibekey.service >/dev/null 2>&1 || true
+        runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+            systemctl --user daemon-reload >/dev/null 2>&1 || true
+        runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+            systemctl --user start vibetool.service >/dev/null 2>&1 || true
+    fi
+    rm -f /etc/xdg/autostart/vibekey-autostart.desktop
+    update-desktop-database -q /usr/share/applications 2>/dev/null || true
+    gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
+    echo "VibeTool installed. Language is Russian by default; open the menu entry or http://127.0.0.1:8765."
+    echo "Replug the AU05 receiver if the keys do not respond."
+fi
+

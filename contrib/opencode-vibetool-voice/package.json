@@ -1,0 +1,11 @@
+{
+  "name": "opencode-vibetool-voice",
+  "version": "0.1.0",
+  "description": "VibeTool microphone pill for the OpenCode Desktop composer",
+  "exports": {
+    "./gui-experimental": "./gui.cjs"
+  },
+  "files": [
+    "gui.cjs"
+  ]
+}

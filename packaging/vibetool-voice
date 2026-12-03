@@ -1,0 +1,33 @@
+#!/bin/sh
+# Manage this user's Fcitx5/VibeTool stack. No credentials are printed.
+set -eu
+task_bin_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+cli="$task_bin_dir/vibetool-vinput"
+case "${1:-status}" in
+  start|stop|restart) exec systemctl --user "$1" vibetool-voice.target ;;
+  settings) exec "$task_bin_dir/vibetool-vinput-gui" ;;
+  offline)
+    "$cli" provider use sherpa-onnx
+    exec systemctl --user restart vibetool-vinput.service
+    ;;
+  api)
+    python3 - <<'PY'
+import json,os,sys
+from pathlib import Path
+p=Path.home()/'.var/app/org.fcitx.Fcitx5/config/vinput/config.json'
+c=json.loads(p.read_text())
+a=next((a for a in c['asr']['providers'] if a['id']=='provider.openai-compatible.batch'),{})
+if not a.get('env',{}).get('VINPUT_ASR_API_KEY','').strip():
+    print('Сначала укажите OpenAI API Key в настройках голоса VibeTool.', file=sys.stderr)
+    sys.exit(2)
+PY
+    "$cli" provider use oai-batch
+    exec systemctl --user restart vibetool-vinput.service
+    ;;
+  status)
+    systemctl --user --no-pager --plain is-active vibetool-input.service vibetool-voice-pipewire.service vibetool-voice-policy.service vibetool-vinput.service vibetool-fcitx5.service || true
+    "$cli" daemon status
+    exec "$cli" provider list
+    ;;
+  *) echo 'Usage: vibetool-voice {status|start|stop|restart|settings|offline|api}' >&2; exit 2 ;;
+esac

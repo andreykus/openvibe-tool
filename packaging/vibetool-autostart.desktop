@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=VibeTool background service
+Comment=Start VibeTool in the graphical user session
+Exec=/usr/bin/vibetool-session
+Icon=vibetool
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+
