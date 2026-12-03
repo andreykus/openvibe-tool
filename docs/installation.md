@@ -42,7 +42,7 @@ echo "$XDG_SESSION_TYPE"
 Если пакет уже скачан в текущий каталог:
 
 ```sh
-sudo apt install ./vibetool_0.9.1_amd64.deb
+sudo apt install ./vibetool_0.9.2_amd64.deb
 ```
 
 Затем переподключите приёмник AU05 и откройте приложение
@@ -77,7 +77,7 @@ ls -lh dist/vibetool_*_amd64.deb
 Используйте `apt`, а не `dpkg`: `apt` сам подтянет зависимости.
 
 ```sh
-sudo apt install ./vibetool_0.9.1_amd64.deb
+sudo apt install ./vibetool_0.9.2_amd64.deb
 ```
 
 Если вы всё же использовали `dpkg -i` и увидели ошибку зависимостей:
@@ -193,7 +193,7 @@ Sherpa. Есть два режима:
 установите его вместе с основным:
 
 ```sh
-sudo apt install ./vibetool_0.9.1_amd64.deb ./vibetool-gigaam_0.9.1_amd64.deb
+sudo apt install ./vibetool_0.9.2_amd64.deb ./vibetool-gigaam_0.9.2_amd64.deb
 ```
 
 Пакет `vibetool-gigaam` содержит модель и изолированный ONNX Runtime, поэтому

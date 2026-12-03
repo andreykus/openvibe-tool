@@ -875,9 +875,11 @@ document.querySelectorAll("[data-control]").forEach(button=>{
   const up=()=>{if(down){down=false;send(false);}};
   button.onpointerup=up;button.onpointercancel=up;button.onlostpointercapture=up;
 });
-document.addEventListener("vibetool:language",()=>{
+document.addEventListener("vibetool:language",async()=>{
   if(!config)return;
-  renderForms();renderProfiles();renderBindings();renderPresets();
+  renderForms();renderProfiles();renderBindings();
+  try { presetCatalog=await api("/api/presets"); } catch (error) { console.error("preset catalog failed", error); }
+  renderPresets();
   if(dictaphoneState)updateDictaphone(dictaphoneState);
   if(currentPage==="dictaphone")renderRecordings();
   $("dirty").textContent = dirty ? t("ui.unsaved_changes") : t("ui.configuration_loaded");

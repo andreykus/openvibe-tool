@@ -28,7 +28,7 @@ install -m 755 scripts/gigaam_worker.py "$task_stage/usr/lib/vibetool/helpers/gi
 mkdir -p "$task_stage/usr/lib/vibetool/contrib"
 cp -R contrib/opencode-vibetool-voice "$task_stage/usr/lib/vibetool/contrib/"
 mkdir -p "$task_stage/usr/lib/vibetool/locales"
-cp locales/zh.json locales/en.json locales/ru.json locales/patterns.json "$task_stage/usr/lib/vibetool/locales/"
+cp locales/zh.json locales/en.json locales/ru.json "$task_stage/usr/lib/vibetool/locales/"
 for program in vibetool vibetool-session vibetool-open vibetool-vinput vibetool-vinput-gui vibetool-voice vibetool-codex vibetool-claude vibetool-opencode vibetool-opencode-desktop; do
     install -m 755 "packaging/$program" "$task_stage/usr/bin/$program"
 done

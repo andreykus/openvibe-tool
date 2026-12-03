@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFile} from "node:fs/promises";
+import {readFile, readdir} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
 import {dirname, join} from "node:path";
 
@@ -50,5 +50,28 @@ test("Russian catalog has no Chinese in user-facing values", async () => {
   const chinese = /[\u4e00-\u9fff]/;
   const offenders = Object.entries(ru).filter(([key, value]) =>
     !key.includes("text_helper") && chinese.test(value));
+  assert.deepEqual(offenders, []);
+});
+
+test("only zh.json carries Chinese text", async () => {
+  const chinese = /[\u4e00-\u9fff]/;
+  const code = [".js", ".mjs", ".cjs", ".html", ".css", ".json", ".py", ".sh", ".ts"];
+  const skip = new Set(["node_modules", "dist", ".git", "desktop/node_modules"]);
+  const offenders = [];
+  async function walk(directory) {
+    for (const entry of await readdir(join(root, directory), {withFileTypes: true})) {
+      const relative = join(directory, entry.name);
+      if (skip.has(entry.name) || skip.has(relative)) continue;
+      if (entry.isDirectory()) { await walk(relative); continue; }
+      if (!code.some((extension) => entry.name.endsWith(extension))) continue;
+      if (relative === join("locales", "zh.json")) continue;
+      const source = await readFile(join(root, relative), "utf8");
+      const lines = source.split("\n").filter((line) => chinese.test(line));
+      if (lines.length) offenders.push(`${relative}: ${lines[0].trim().slice(0, 60)}`);
+    }
+  }
+  for (const directory of ["web", "vibetool", "scripts", "packaging", "desktop/src", "locales"]) {
+    await walk(directory);
+  }
   assert.deepEqual(offenders, []);
 });
