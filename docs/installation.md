@@ -42,7 +42,7 @@ echo "$XDG_SESSION_TYPE"
 Если пакет уже скачан в текущий каталог:
 
 ```sh
-sudo apt install ./vibetool_0.9.2_amd64.deb
+sudo apt install ./vibetool_0.9.3_amd64.deb
 ```
 
 Затем переподключите приёмник AU05 и откройте приложение
@@ -77,7 +77,7 @@ ls -lh dist/vibetool_*_amd64.deb
 Используйте `apt`, а не `dpkg`: `apt` сам подтянет зависимости.
 
 ```sh
-sudo apt install ./vibetool_0.9.2_amd64.deb
+sudo apt install ./vibetool_0.9.3_amd64.deb
 ```
 
 Если вы всё же использовали `dpkg -i` и увидели ошибку зависимостей:
@@ -193,7 +193,7 @@ Sherpa. Есть два режима:
 установите его вместе с основным:
 
 ```sh
-sudo apt install ./vibetool_0.9.2_amd64.deb ./vibetool-gigaam_0.9.2_amd64.deb
+sudo apt install ./vibetool_0.9.3_amd64.deb ./vibetool-gigaam_0.9.3_amd64.deb
 ```
 
 Пакет `vibetool-gigaam` содержит модель и изолированный ONNX Runtime, поэтому
@@ -245,15 +245,22 @@ OpenCode — необязательная часть. Голосовой вво�
 
 ### 7.1. Плагин с индикатором микрофона
 
-Установите плагин от имени пользователя, **без** `sudo`:
+Установите плагин от имени пользователя, **без** `sudo`, выбрав клиента:
 
 ```sh
-vibetool --install-opencode-plugin
+vibetool --install-opencode-plugin            # оба клиента
+vibetool --install-opencode-plugin desktop    # только OpenCode Desktop
+vibetool --install-opencode-plugin console    # только терминальный opencode
 ```
 
-Перезапустите OpenCode Desktop. В строке над композером появится индикатор
-`vibetool-voice`: «Запись», «Распознавание», «Текст готов». Это индикатор, а не
-кнопка: запись по-прежнему запускается клавишей деки.
+`desktop` ставит часть `./gui-experimental`: индикатор над композером Desktop, текст вставляется
+в поле ввода через API приложения. `console` ставит часть `./tui`: индикатор в футере промпта и
+вставка через системный буфер и команду OpenCode `prompt.paste`; установщик добавляет
+`./plugins/vibetool-voice` в `~/.config/opencode/cli.json`. `both` (по умолчанию) ставит обе части.
+
+В обоих случаях это индикатор, а не кнопка: запись по-прежнему запускается клавишей деки.
+Перезапустите выбранный клиент (`OpenCode Desktop` или `opencode` в терминале). В терминале
+доступна команда `/voice` — она вставляет последний распознанный текст повторно.
 
 Удалить плагин:
 
@@ -416,11 +423,16 @@ ss -ltnp 'sport = :8765'
 
 ### 11.7. Индикатор в OpenCode не появился
 
-1. Убедитесь, что плагин установлен: `vibetool --install-opencode-plugin`.
-2. Полностью перезапустите OpenCode Desktop.
+1. Убедитесь, что плагин установлен: `vibetool --install-opencode-plugin`
+   (для терминала — `vibetool --install-opencode-plugin console`).
+2. Полностью перезапустите выбранный клиент: OpenCode Desktop или `opencode`.
 3. Проверьте каталог `~/.config/opencode/plugins/vibetool-voice/`.
-4. Посмотрите консоль renderer в OpenCode: плагин пишет одну ошибку, если
-   драйвер недоступен.
+4. Для терминала проверьте запись `./plugins/vibetool-voice` в
+   `~/.config/opencode/cli.json`.
+5. Посмотрите логи OpenCode: плагин пишет одну ошибку, если драйвер недоступен.
+6. Если текст не вставляется в терминале, проверьте `wl-copy` (Wayland) или
+   `xclip` (X11) — без них остаётся запасной путь OSC 52, а при открытом диалоге
+   текст остаётся в буфере.
 
 ## 12. Где лежат файлы
 

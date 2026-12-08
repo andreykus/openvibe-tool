@@ -23,8 +23,10 @@ OpenCode находятся в `~/.config/opencode/AGENTS.md`; при конфл
 
 1. `vibetool/` — только стандартная библиотека Python 3.8+ и системные
    интерфейсы Linux. Никаких pip/vendored/compiled зависимостей в рантайме.
-2. Electron/TypeScript разрешён только в `desktop/`. Он не выполняет device I/O
-   и общается с драйвером через локальный HTTP API.
+2. Electron/TypeScript разрешён только в `desktop/`, а также в
+   `contrib/opencode-vibetool-voice/` для частей плагина OpenCode (их транспилирует
+   сам OpenCode). Ни те, ни другие не выполняют device I/O и общаются с драйвером
+   только через локальный HTTP API.
 3. `web/` — vanilla HTML/CSS/ES modules, без сборщика и фреймворков.
 4. Изменение схемы конфигурации обязательно синхронно отражается в
    `web/model.mjs`, миграции в `vibetool/config.py` и тестах.

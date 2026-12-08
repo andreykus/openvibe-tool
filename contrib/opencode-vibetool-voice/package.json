@@ -1,11 +1,13 @@
 {
   "name": "opencode-vibetool-voice",
   "version": "0.1.0",
-  "description": "VibeTool microphone pill for the OpenCode Desktop composer",
+  "description": "VibeTool microphone indicator for the OpenCode Desktop composer and the terminal prompt",
   "exports": {
-    "./gui-experimental": "./gui.cjs"
+    "./gui-experimental": "./gui.cjs",
+    "./tui": "./tui.tsx"
   },
   "files": [
-    "gui.cjs"
+    "gui.cjs",
+    "tui.tsx"
   ]
 }

@@ -18,10 +18,12 @@ def main():
     parser.add_argument("--config", help="Alternate configuration JSON")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--diagnose", action="store_true", help="Read-only host/device diagnostics")
-    parser.add_argument("--install-opencode-plugin", action="store_true",
-                        help="Add the microphone pill to OpenCode Desktop (no root)")
+    parser.add_argument("--install-opencode-plugin", nargs="?", const="both",
+                        choices=("both", "desktop", "console"),
+                        help="Add the microphone indicator to OpenCode (no root): "
+                             "both (default), desktop or console")
     parser.add_argument("--remove-opencode-plugin", action="store_true",
-                        help="Remove the microphone pill from OpenCode Desktop")
+                        help="Remove the microphone indicator from OpenCode")
     args = parser.parse_args()
     if args.install_opencode_plugin or args.remove_opencode_plugin:
         from . import opencode_plugin
@@ -29,8 +31,17 @@ def main():
             print("Removed %s" % opencode_plugin.target_dir() if opencode_plugin.uninstall()
                   else "Nothing to remove")
         else:
-            target = opencode_plugin.install()
-            print("Installed %s\nRestart OpenCode Desktop to show the microphone pill." % target)
+            target, warning = opencode_plugin.install(args.install_opencode_plugin)
+            print("Installed %s" % target)
+            if warning:
+                print("Warning: %s" % warning)
+            if args.install_opencode_plugin == "console":
+                print("Restart opencode in the terminal to load the plugin.")
+            elif args.install_opencode_plugin == "desktop":
+                print("Restart OpenCode Desktop to show the microphone indicator.")
+            else:
+                print("Restart OpenCode Desktop to show the microphone indicator.")
+                print("Restart opencode in the terminal to show the footer indicator.")
         return
 
     if args.diagnose:
