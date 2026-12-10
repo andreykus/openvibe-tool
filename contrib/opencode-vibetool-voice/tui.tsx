@@ -174,7 +174,11 @@ export default Plugin.define({
 
     const claim = async (): Promise<string> => {
       try {
-        const response = await fetch(`${endpoint}/api/voice/claim`, { method: "POST" })
+        const response = await fetch(`${endpoint}/api/voice/claim`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ app: "opencode-tui" }),
+        })
         if (!response.ok) return ""
         const data = await response.json()
         return typeof data.text === "string" ? data.text : ""

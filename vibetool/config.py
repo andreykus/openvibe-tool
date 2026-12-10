@@ -12,8 +12,10 @@ CONTROLS = ("top", "middle", "bottom", "knob", "cw", "ccw")
 TRIGGERS = ("single", "double", "hold")
 ACTION_TYPES = (
     "none", "shortcut", "text", "application", "website", "shell", "volume", "scroll",
-    "macro", "layer", "profile", "momentary_layer", "voice", "dictaphone", "inherit", "exec",
+    "macro", "layer", "profile", "momentary_layer", "voice", "dictaphone", "callrec",
+    "inherit", "exec",
 )
+CALL_BACKENDS = ("", "command", "vosk", "whisper", "sherpa", "gigaam", "api")
 
 
 def default_config():
@@ -60,6 +62,10 @@ def default_config():
             "api_model": "whisper-1", "api_key_env": "VIBETOOL_API_KEY",
         },
         "dictaphone": {"backend": "", "max_seconds": 10800, "auto_transcribe": True},
+        "callrec": {
+            "source": "", "sink": "", "max_seconds": 10800,
+            "backend": "", "auto_transcribe": True, "beep": True,
+        },
     }
 
 
@@ -129,6 +135,8 @@ def validate_action(action, depth=0):
         raise ValueError("Invalid voice operation")
     if kind == "dictaphone" and action.get("operation") not in ("toggle", "start", "stop"):
         raise ValueError("Invalid dictaphone operation")
+    if kind == "callrec" and action.get("operation") not in ("toggle", "start", "stop"):
+        raise ValueError("Invalid callrec operation")
     if kind == "macro":
         steps = action.get("steps")
         if depth or not isinstance(steps, list) or len(steps) > 100:
@@ -189,7 +197,7 @@ def validate(config):
                     )) and (len(gestures) != 1 or "single" not in gestures):
                         raise ValueError("Voice and momentary layer require single binding only")
                     if control in ("cw", "ccw") and (
-                        action["type"] in ("momentary_layer", "dictaphone") or
+                        action["type"] in ("momentary_layer", "dictaphone", "callrec") or
                         (action["type"] == "voice" and action["operation"] == "ptt")
                     ):
                         raise ValueError("Rotation has no held state")
@@ -309,6 +317,18 @@ def validate(config):
         raise ValueError("Invalid dictaphone duration")
     if type(dictaphone.get("auto_transcribe")) is not bool:
         raise ValueError("Invalid dictaphone auto_transcribe")
+    callrec = config.get("callrec", {})
+    if not isinstance(callrec, dict) or set(callrec) != set(default_config()["callrec"]):
+        raise ValueError("Invalid call recording settings")
+    for key in ("source", "sink"):
+        _string(callrec.get(key, ""), "call recording " + key, 512)
+    if type(callrec.get("max_seconds")) is not int or not 60 <= callrec["max_seconds"] <= 10800:
+        raise ValueError("Invalid call recording duration")
+    if callrec.get("backend", "") not in CALL_BACKENDS:
+        raise ValueError("Unknown call recording backend")
+    for key in ("auto_transcribe", "beep"):
+        if type(callrec.get(key)) is not bool:
+            raise ValueError("Invalid call recording %s" % key)
     return config
 
 
@@ -331,6 +351,11 @@ def migrate(config):
     elif isinstance(value["dictaphone"], dict):
         for key, default in default_config()["dictaphone"].items():
             value["dictaphone"].setdefault(key, default)
+    if "callrec" not in value:
+        value["callrec"] = copy.deepcopy(default_config()["callrec"])
+    elif isinstance(value["callrec"], dict):
+        for key, default in default_config()["callrec"].items():
+            value["callrec"].setdefault(key, default)
     gestures = value.get("gestures")
     if isinstance(gestures, dict):
         gestures.setdefault("pulse_ms", default_config()["gestures"]["pulse_ms"])

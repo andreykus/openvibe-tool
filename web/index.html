@@ -17,13 +17,14 @@
           <path d="M24 36v2M24 38c-1.5 1.4-3 1.4-4 1M24 38c1.5 1.4 3 1.4 4 1" stroke="#2b2320" stroke-width="1.2" fill="none" stroke-linecap="round"/>
           <circle cx="34" cy="15.5" r="3.6" fill="#e8a24a"/><path d="M34 12.2v6.6M30.7 15.5h6.6" stroke="#f6c987" stroke-width="1" opacity=".65"/>
         </svg></span> <span data-i18n="ui.brand">VibeTool</span></a>
-    <div class="header-status"><span id="dictaphone-indicator" class="dictaphone-indicator" hidden><span class="record-dot" aria-hidden="true"></span><span id="dictaphone-indicator-label"></span></span><span id="connection" role="status"><span data-i18n="ui.connecting"></span></span><span class="mic-status idle" id="mic-indicator" role="status" data-i18n-title="ui.hold_voice_key" title=""><span class="mic-icon" aria-hidden="true"></span><span id="mic-label"><span data-i18n="ui.mic_idle"></span></span></span><span class="battery-status" id="battery-status" data-i18n-title="ui.waiting_battery" title=""><span class="battery-icon" aria-hidden="true"><i id="battery-fill"></i></span><span id="battery">—</span></span></div>
+    <div class="header-status"><span id="callrec-indicator" class="dictaphone-indicator" hidden><span class="record-dot" aria-hidden="true"></span><span id="callrec-indicator-label"></span></span><span id="dictaphone-indicator" class="dictaphone-indicator" hidden><span class="record-dot" aria-hidden="true"></span><span id="dictaphone-indicator-label"></span></span><span id="connection" role="status"><span data-i18n="ui.connecting"></span></span><span class="mic-status idle" id="mic-indicator" role="status" data-i18n-title="ui.hold_voice_key" title=""><span class="mic-icon" aria-hidden="true"></span><span id="mic-label"><span data-i18n="ui.mic_idle"></span></span></span><span class="battery-status" id="battery-status" data-i18n-title="ui.waiting_battery" title=""><span class="battery-icon" aria-hidden="true"><i id="battery-fill"></i></span><span id="battery">—</span></span></div>
   </header>
 <div class="app-shell">
     <aside class="side-nav" data-i18n-aria-label="ui.nav_label" aria-label="">
       <button data-page="workspace" class="nav-button current"><span>⌨</span><span data-i18n><span data-i18n="ui.keymap"></span></span></button>
       <button data-page="voice" class="nav-button"><span>◉</span><span data-i18n><span data-i18n="ui.voice_2"></span></span></button>
       <button data-page="dictaphone" class="nav-button"><span>⏺</span><span data-i18n><span data-i18n="ui.dictaphone"></span></span></button>
+      <button data-page="calls" class="nav-button"><span>☏</span><span data-i18n><span data-i18n="ui.calls"></span></span></button>
       <button data-page="settings" class="nav-button"><span>⚙</span><span data-i18n><span data-i18n="ui.settings"></span></span></button>
     </aside>
   <main>
@@ -109,6 +110,21 @@
         <div class="form-grid"><label><span data-i18n="ui.dictaphone_backend"></span><select id="dictaphone-backend"></select></label><label><span data-i18n="ui.dictaphone_search"></span><input id="dictaphone-search" type="search"></label></div>
       </div>
       <div id="recordings" class="recording-list" aria-live="polite"></div>
+    </section>
+    <section id="calls" class="panel page" hidden>
+      <div class="section-title"><div><h2><span data-i18n="ui.calls"></span></h2><p><span data-i18n="ui.calls_description"></span></p></div><span class="pill" id="callrec-state"><span data-i18n="ui.call_ready"></span></span></div>
+      <div class="settings-card callrec-card">
+        <div class="dictaphone-live">
+          <button id="callrec-toggle" class="primary dictaphone-record" type="button"><span class="record-dot" aria-hidden="true"></span><span id="callrec-toggle-label"><span data-i18n="ui.call_start"></span></span></button>
+          <div class="dictaphone-readout"><span id="callrec-timer">00:00</span></div>
+        </div>
+        <div class="form-grid">
+          <label><span data-i18n="ui.call_microphone"></span><select id="callrec-source"></select></label>
+          <label><span data-i18n="ui.call_output"></span><select id="callrec-sink"></select></label>
+        </div>
+        <div class="toolbar"><button id="callrec-probe"><span data-i18n="ui.call_check"></span></button><div id="callrec-probe-result" class="callrec-probe" aria-live="polite"></div></div>
+      </div>
+      <div id="calls" class="recording-list" aria-live="polite"></div>
     </section>
     <section id="settings" class="panel page" hidden> class="panel page" hidden>
       <div class="section-title"><div><h2><span data-i18n="ui.device_profiles"></span></h2></div><button id="refresh-device" class="subtle"><span data-i18n="ui.reconnect_device"></span></button></div>

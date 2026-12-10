@@ -97,6 +97,10 @@ export function actionFields(parent,action,onChange,context={}) {
     const stack=node("div","field-stack");
     stack.append(node("p","muted",t("ui.dictaphone_action_hint")));
     parent.append(stack);
+  } else if(action.type==="callrec") {
+    const stack=node("div","field-stack");
+    stack.append(node("p","muted",t("ui.callrec_action_hint")));
+    parent.append(stack);
   } else if(action.type==="voice") {
     const operations=[["ptt",t("ui.push_to_talk")],["confirm",t("ui.confirm_text")],["cancel",t("ui.cancel_transcription")]].filter(([op])=>op!=="ptt" || !context.rotation);
     field(stack,t("ui.voice_operation"),select(action.operation,operations,operation=>commit({operation})));

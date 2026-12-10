@@ -462,6 +462,7 @@ sudo apt remove vibetool
 
 - [Установка и расширенная настройка](docs/advanced-setup.md)
 - [Автоматическое переключение profile](docs/auto-follow.md)
+- [Запись созвонов](docs/call-recording.md)
 - [Документация fcitx5-vinput](https://xifan2333.github.io/fcitx5-vinput/)
 - [Сторонние источники и лицензии](THIRD_PARTY.md)
 

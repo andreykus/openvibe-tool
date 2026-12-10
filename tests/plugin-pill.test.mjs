@@ -165,6 +165,38 @@ test("cleanup stops polling", async () => {
   }
 })
 
+test("a background desktop window does not steal a ready transcript", async () => {
+  let focused = false
+  const listeners = {}
+  const previous = { window: globalThis.window, document: globalThis.document }
+  globalThis.window = {
+    addEventListener: (name, fn) => { listeners[name] = fn },
+    removeEventListener: (name) => { delete listeners[name] },
+  }
+  globalThis.document = { hasFocus: () => focused }
+  let remaining = 1
+  globalThis.fetch = async (url) => {
+    if (url.endsWith("/api/voice/claim")) {
+      return { ok: true, json: async () => ({ text: remaining-- > 0 ? "текст" : null }) }
+    }
+    if (url.endsWith("/api/focus")) return { ok: true }
+    return { ok: true, json: async () => ({ state: "ready", text: "текст" }) }
+  }
+  const harness = load()
+  try {
+    await harness.intervals[0]()
+    assert.deepEqual(harness.inserted, [], "an unfocused window leaves the text for the focused one")
+    focused = true
+    listeners.focus()
+    await harness.intervals[0]()
+    assert.deepEqual(harness.inserted, ["текст "], "the focused window claims it exactly once")
+  } finally {
+    harness.restore()
+    globalThis.window = previous.window
+    globalThis.document = previous.document
+  }
+})
+
 test("the window reports focus and re-polls when it comes back", async () => {
   const listeners = {}
   const reports = []

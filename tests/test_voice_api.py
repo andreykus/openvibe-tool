@@ -75,6 +75,36 @@ class VoiceEndpointTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(raw), {"text": None})
 
+    def test_only_the_focused_window_may_claim(self):
+        voice = self.runtime.voice
+        voice.result = "первый"
+        voice._state("ready")
+        focus = json.dumps({"app": "opencode-desktop", "focused": True})
+        status, _, _ = self.request("/api/focus", {"Content-Type": "application/json"},
+                                    method="POST", body=focus)
+        self.assertEqual(status, 200)
+
+        status, raw, _ = self.request(
+            "/api/voice/claim", {"Content-Type": "application/json"}, method="POST",
+            body=json.dumps({"app": "opencode-tui"}))
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw), {"text": ""})
+        self.assertEqual(voice.snapshot()["state"], "ready", "a background terminal must not consume it")
+
+        status, raw, _ = self.request(
+            "/api/voice/claim", {"Content-Type": "application/json"}, method="POST",
+            body=json.dumps({"app": "opencode-desktop"}))
+        self.assertEqual(json.loads(raw), {"text": "первый"})
+
+        voice.result = "второй"
+        voice._state("ready")
+        blurred = json.dumps({"app": "opencode-desktop", "focused": False})
+        self.request("/api/focus", {"Content-Type": "application/json"}, method="POST", body=blurred)
+        status, raw, _ = self.request(
+            "/api/voice/claim", {"Content-Type": "application/json"}, method="POST",
+            body=json.dumps({"app": "opencode-tui"}))
+        self.assertEqual(json.loads(raw), {"text": "второй"})
+
 
 if __name__ == "__main__":
     unittest.main()

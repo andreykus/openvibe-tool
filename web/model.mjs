@@ -1,6 +1,6 @@
 import {t} from "./i18n.mjs";
 export const controls = {top:"ui.voice_key", middle:"ui.middle_key", bottom:"ui.bottom_key", knob:"ui.knob_press", cw:"ui.clockwise", ccw:"ui.counterclockwise"};
-const ACTION_TYPES = new Set(["none","inherit","shortcut","text","application","website","shell","volume","scroll","macro","layer","profile","momentary_layer","voice","dictaphone","exec"]);
+const ACTION_TYPES = new Set(["none","inherit","shortcut","text","application","website","shell","volume","scroll","macro","layer","profile","momentary_layer","voice","dictaphone","callrec","exec"]);
 export function actionName(type) {
   return ACTION_TYPES.has(type) ? t("ui.action_" + type) : t("ui.action_unknown");
 }
@@ -18,6 +18,7 @@ export function newAction(type) {
     case "profile": return {type,id:"default"};
     case "voice": return {type,operation:"ptt"};
     case "dictaphone": return {type,operation:"toggle"};
+    case "callrec": return {type,operation:"toggle"};
     default: return {type:"none"};
   }
 }
@@ -27,7 +28,7 @@ export function setBinding(config, profile, layer, control, gesture, action) {
   if (action === null) delete bindings[control][gesture];
   else {
     bindings[control][gesture] = clone(action);
-    if (action.type === "momentary_layer" || action.type === "voice" || action.type === "dictaphone" || action.mode === "hold") {
+    if (action.type === "momentary_layer" || action.type === "voice" || action.type === "dictaphone" || action.type === "callrec" || action.mode === "hold") {
       bindings[control] = {single:clone(action)};
     }
   }
@@ -68,6 +69,7 @@ export function validateActionDraft(action,macroStep=false) {
   if(["layer","momentary_layer"].includes(action.type)&&(!Number.isInteger(action.index)||action.index<0||action.index>3))throw new Error(t("ui.layer_range"));
   if(action.type==="profile")string(action.id,t("err.profile_invalid"));
   if(action.type==="dictaphone" && !["toggle","start","stop"].includes(action.operation || "toggle"))throw new Error(t("err.ui.dictaphone_operation"));
+  if(action.type==="callrec" && !["toggle","start","stop"].includes(action.operation || "toggle"))throw new Error(t("err.ui.callrec_operation"));
   if(action.type==="exec"){
     if(!Array.isArray(action.argv)||!action.argv.length||action.argv.length>128)throw new Error(t("err.app_invalid"));
     for(const arg of action.argv)string(arg,t("ui.app_args"));
@@ -78,7 +80,7 @@ export function validateActionDraft(action,macroStep=false) {
   if(action.type==="scroll"&&!["up","down"].includes(action.direction))throw new Error(t("err.scroll_invalid"));
   if(action.type==="volume"&&!["up","down","mute"].includes(action.operation))throw new Error(t("err.volume_invalid"));
   if(action.type==="voice"&&!["ptt","confirm","cancel"].includes(action.operation))throw new Error(t("err.voice_invalid"));
-  if(macroStep && ["macro","voice","dictaphone","momentary_layer","inherit"].includes(action.type))throw new Error(t("ui.unsupported_macro_step"));
+  if(macroStep && ["macro","voice","dictaphone","callrec","momentary_layer","inherit"].includes(action.type))throw new Error(t("ui.unsupported_macro_step"));
   if(action.type==="macro") {
     if(!Array.isArray(action.steps)||action.steps.length>100)throw new Error(t("err.ui.macro_limit"));
     for(const step of action.steps){
@@ -111,6 +113,7 @@ export function actionLabel(action) {
     case "macro":return "Macro · "+(action.steps?.length || 0);
     case "voice":return {ptt:t("ui.push_to_talk"),confirm:t("ui.confirm_text"),cancel:t("ui.cancel_transcription")}[action.operation];
     case "dictaphone":return t("ui.action_dictaphone");
+    case "callrec":return t("ui.action_callrec");
     case "exec":return action.argv?.[0]?.split("/").pop() || t("ui.action_exec");
     case "profile":return action.id;
     case "text":return action.value || t("ui.label_text");

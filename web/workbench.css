@@ -372,3 +372,9 @@ input::placeholder,textarea::placeholder {color:#7e8b87}
 .dictaphone-indicator { display: inline-flex; align-items: center; gap: 6px; color: var(--danger); font-size: 11px; white-space: nowrap; }
 .dictaphone-indicator[hidden] { display: none; }
 .dictaphone-indicator .record-dot { background: currentColor; opacity: 1; animation: record-pulse 1s infinite; }
+
+.callrec-probe{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.callrec-probe .pill{font-size:11px;padding:4px 10px}
+.callrec-probe .pill.ok{color:var(--green)}
+.callrec-probe .pill.error{color:var(--danger)}
+.callrec-warning{color:var(--danger)}

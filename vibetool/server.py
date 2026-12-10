@@ -208,6 +208,32 @@ class Handler(BaseHTTPRequestHandler):
                     self._send(200, text, "text/plain; charset=utf-8", extra_headers={
                         "Content-Disposition": 'attachment; filename="%s.txt"' % name})
                 return
+            if path == "/api/calls/state":
+                self._send(200, runtime.callrec.snapshot())
+                return
+            if path == "/api/calls/devices":
+                from . import audio_devices
+                devices = audio_devices.devices()
+                settings = runtime.store.value["callrec"]
+                devices["selected"] = {"source": settings["source"], "sink": settings["sink"]}
+                self._send(200, devices)
+                return
+            if path == "/api/calls":
+                self._send(200, {"calls": runtime.callrec.calls()})
+                return
+            match = re.fullmatch(r"/api/calls/([^/]+)/(audio|text)", path)
+            if match:
+                call_id, kind = match.groups()
+                meta = runtime.callrec.get(call_id)
+                from .callrec import calls_dir
+                if kind == "audio":
+                    self._send_file(calls_dir() / (call_id + ".wav"), "audio/wav", ranged=True)
+                else:
+                    name = re.sub(r"[^A-Za-z0-9._-]+", "_", meta.get("name", call_id))[:80] or call_id
+                    text = (meta.get("transcript") or "").encode("utf-8")
+                    self._send(200, text, "text/plain; charset=utf-8", extra_headers={
+                        "Content-Disposition": 'attachment; filename="%s.txt"' % name})
+                return
             if path == "/api/state":
                 self._send(200, dict(runtime.state(), token=self.server.token))
             elif path == "/api/windows":
@@ -294,11 +320,18 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if method == "POST" and path == "/api/voice/claim":
                 # One desktop window takes the transcript and brings the state back to idle.
+                # The window id selects the focused client; legacy callers send no body.
+                app = None
                 length = int(self.headers.get("Content-Length", "0") or 0)
                 if 0 < length <= 4096:
-                    self.rfile.read(length)
+                    try:
+                        value = json.loads(self.rfile.read(length))
+                    except ValueError:
+                        value = None
+                    if isinstance(value, dict) and isinstance(value.get("app"), str) and 0 < len(value["app"]) <= 64:
+                        app = value["app"]
                 if self._host_only():
-                    self._send(200, {"text": self.server.runtime.voice.claim()}, extra_headers={
+                    self._send(200, {"text": self.server.runtime.voice_claim(app)}, extra_headers={
                         "Access-Control-Allow-Origin": "*",
                         "Access-Control-Allow-Methods": "POST",
                     })
@@ -346,6 +379,31 @@ class Handler(BaseHTTPRequestHandler):
             elif method == "DELETE" and re.fullmatch(r"/api/recordings/[^/]+", path):
                 recording_id = path.split("/")[3]
                 payload = {"ok": True, "recording": runtime.dictaphone.delete(recording_id)}
+            elif method == "POST" and path == "/api/calls":
+                operation = body.get("operation", "toggle")
+                if operation not in ("toggle", "start", "stop"):
+                    raise ValueError("Unknown call operation")
+                error = runtime.callrec_action(operation)
+                if error:
+                    raise ValueError(error)
+                payload = {"ok": True, "call": runtime.callrec.snapshot()}
+            elif method == "POST" and path == "/api/calls/probe":
+                from . import audio_devices
+                settings = runtime.store.value["callrec"]
+                source = body.get("source", settings["source"])
+                sink = body.get("sink", settings["sink"])
+                if not isinstance(source, str) or not isinstance(sink, str):
+                    raise ValueError("Invalid audio device")
+                payload = {"ok": True, "probe": audio_devices.probe(source, sink)}
+            elif method == "POST" and re.fullmatch(r"/api/calls/[^/]+/transcribe", path):
+                call_id = path.split("/")[3]
+                payload = {"ok": True, "call": runtime.callrec.retry(call_id)}
+            elif method == "PATCH" and re.fullmatch(r"/api/calls/[^/]+", path):
+                call_id = path.split("/")[3]
+                payload = {"ok": True, "call": runtime.callrec.rename(call_id, body.get("name", ""))}
+            elif method == "DELETE" and re.fullmatch(r"/api/calls/[^/]+", path):
+                call_id = path.split("/")[3]
+                payload = {"ok": True, "call": runtime.callrec.delete(call_id)}
             elif method == "POST" and path == "/api/preview":
                 runtime.preview(body.get("seconds", 15))
             elif method == "POST" and path == "/api/cli/launch":

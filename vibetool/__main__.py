@@ -54,6 +54,7 @@ def main():
     from .runtime import Runtime
     from .server import Server
     runtime = Runtime(args.config, args.simulate)
+    runtime.recover_calls()
     try:
         server = Server(runtime, args.port)
     except OSError as exc:

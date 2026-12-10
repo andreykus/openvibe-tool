@@ -9,11 +9,12 @@ let presetCatalog = {}, lightEditing = false;
 let config, token, state, capabilities, profile, layer = 0, selected = "top";
 let dirty = false, rawSignal = null, previewTimer, refreshTimer, noticeTimer;
 let dictaphoneState = null, recordings = [], dictaphoneClock = null, dictaphoneStartedAt = 0, recordingQuery = "";
+let callrecState = null, calls = [], callrecClock = null, callrecStartedAt = 0, callDeviceData = null;
 let gesture="single", category="common", search="", libraryDraft=null, libraryCategory="", macroDraftEditor=null;
 const gestureNames={single:"ui.gesture_single",double:"ui.gesture_double",hold:"ui.gesture_hold"};
 const categoryIds=["common","chars","function","numpad","combo","terminal","layer","app","macro","media","other"];
 const categories=categoryIds;
-const ACTION_TYPE_ORDER=["none","inherit","shortcut","text","application","website","shell","exec","volume","scroll","macro","layer","profile","momentary_layer","voice","dictaphone"];
+const ACTION_TYPE_ORDER=["none","inherit","shortcut","text","application","website","shell","exec","volume","scroll","macro","layer","profile","momentary_layer","voice","dictaphone","callrec"];
 let currentPage="workspace";
 function applyAccent(accent) {
   const value = accent || "amber";
@@ -37,6 +38,7 @@ function showPage(page) {
   document.querySelectorAll("[data-page]").forEach(item=>item.classList.toggle("current",item.dataset.page===page));
   if(page!=="workspace")ensurePageSave();
   if(page==="dictaphone")guarded(refreshDictaphone)();
+  else if(page==="calls")guarded(refreshCallsPage)();
   else if(config)homeScenes.update();
   window.scrollTo(0,0);
 }
@@ -193,7 +195,7 @@ function renderActivation() {
 }
 function currentAction() { return config.profiles[profile].layers[layer].bindings[selected]?.[gesture]; }
 function isRotation() { return ["cw","ccw"].includes(selected); }
-function edgeAction(action) { return ["voice","momentary_layer","dictaphone"].includes(action?.type) || action?.mode==="hold"; }
+function edgeAction(action) { return ["voice","momentary_layer","dictaphone","callrec"].includes(action?.type) || action?.mode==="hold"; }
 function selectControl(control,which="single") {
   stopRecorders();selected=control;gesture=["cw","ccw"].includes(control)?"single":which;renderBindings();
 }
@@ -240,7 +242,7 @@ function renderBindings() {
   const stack=node("div","field-stack"),label=node("label"),select=node("select");
   select.setAttribute("aria-label",t("ui.action_type"));option(select,"unset",t("ui.action_unknown"));
   for(const kind of ACTION_TYPE_ORDER){
-    if(gesture!=="single" && ["voice","momentary_layer","dictaphone"].includes(kind))continue;
+    if(gesture!=="single" && ["voice","momentary_layer","dictaphone","callrec"].includes(kind))continue;
     if(isRotation()&&kind==="momentary_layer")continue;
     option(select,kind,actionName(kind));
   }
@@ -296,7 +298,7 @@ function renderPalette() {
     if(gesture==="single" && !isRotation())add("fcitx5-vinput",{type:"shortcut",keys:"RIGHTALT",mode:"hold",label:"fcitx5-vinput"},t("ui.fcitx_hold_hint"));
     add(t("ui.open_website"),newAction("website"));add(t("ui.label_text"),{type:"text",value:""});add("Shell",{type:"shell",value:""});
     if(gesture==="single")for(const operation of ["ptt","confirm","cancel"]){if(isRotation()&&operation==="ptt")continue;add({ptt:t("ui.push_to_talk"),confirm:t("ui.confirm_text"),cancel:t("ui.cancel_transcription")}[operation],{type:"voice",operation});}
-    add(t("ui.action_exec"),{type:"exec",argv:[],payload:"{}",timeout_s:5});if(!isRotation())add(t("ui.action_dictaphone"),{type:"dictaphone",operation:"toggle"});add(t("ui.switch_profile"),{type:"profile",id:profile});
+    add(t("ui.action_exec"),{type:"exec",argv:[],payload:"{}",timeout_s:5});if(!isRotation())add(t("ui.action_dictaphone"),{type:"dictaphone",operation:"toggle"});if(!isRotation())add(t("ui.action_callrec"),{type:"callrec",operation:"toggle"});add(t("ui.switch_profile"),{type:"profile",id:profile});
   }else{
     if(category==="common"){add("×",{type:"none"},t("ui.action_none"));add("▽",{type:"inherit"},t("ui.action_inherit"));}
     const keys=search?Object.values(keyGroups).flat():keyGroups[category] || [];
@@ -661,6 +663,155 @@ async function refreshDictaphone() {
   updateDictaphone(await api("/api/dictaphone"));
   if (currentPage === "dictaphone") await loadRecordings();
 }
+function callrecLabel(state) {
+  return {idle: t("ui.call_ready"), recording: t("ui.call_recording"),
+    finalizing: t("ui.call_finalizing"), recovered: t("ui.call_recovered"),
+    transcribing: t("ui.call_transcribing"), ready: t("ui.call_ready"),
+    error: t("ui.call_error")}[state] || t("ui.call_ready");
+}
+function updateCallrec(snapshot) {
+  if (!snapshot || !i18nReady) return;
+  callrecState = snapshot;
+  const recording = snapshot.state === "recording";
+  const toggle = $("callrec-toggle");
+  if (!toggle) return;
+  toggle.classList.toggle("recording", recording);
+  $("callrec-toggle-label").textContent = recording ? t("ui.call_stop") : t("ui.call_start");
+  const headerIndicator = $("callrec-indicator");
+  if (headerIndicator) {
+    headerIndicator.hidden = !recording;
+    $("callrec-indicator-label").textContent = t("ui.call_recording");
+  }
+  $("callrec-state").textContent = callrecLabel(snapshot.state);
+  callrecStartedAt = Date.now() - (snapshot.elapsed || 0) * 1000;
+  $("callrec-timer").textContent = clockText(snapshot.elapsed || 0);
+  clearInterval(callrecClock);
+  callrecClock = null;
+  if (recording) {
+    callrecClock = setInterval(() => {
+      $("callrec-timer").textContent = clockText((Date.now() - callrecStartedAt) / 1000);
+    }, 1000);
+  }
+  if (snapshot.error) notice(snapshot.error);
+}
+async function loadCallDevices() {
+  callDeviceData = await api("/api/calls/devices");
+  const source = $("callrec-source"), sink = $("callrec-sink");
+  if (!source || !sink) return;
+  const suffix = " · " + t("ui.call_default_suffix");
+  const defaultSource = callDeviceData.sources.find(item => item.is_default && !item.is_monitor);
+  const defaultSink = callDeviceData.sinks.find(item => item.is_default);
+  source.replaceChildren();
+  option(source, "", t("ui.call_default_microphone") + (defaultSource ? " · " + defaultSource.description : ""));
+  for (const item of callDeviceData.sources.filter(item => !item.is_monitor))
+    option(source, item.name, item.description + (item.is_default ? suffix : ""));
+  sink.replaceChildren();
+  option(sink, "", t("ui.call_default_output") + (defaultSink ? " · " + defaultSink.description : ""));
+  for (const item of callDeviceData.sinks)
+    option(sink, item.name, item.description + (item.is_default ? suffix : ""));
+  source.value = config.callrec.source || "";
+  sink.value = config.callrec.sink || "";
+}
+function renderCallProbe(result) {
+  const box = $("callrec-probe-result");
+  if (!box) return;
+  box.replaceChildren();
+  const add = (label, side) => box.append(node("span", "pill " + (side.ok ? "ok" : "error"),
+    `${label}: ${side.level_dbfs === null ? t("ui.call_silent") : side.level_dbfs + " dBFS"}`));
+  add(t("ui.call_microphone"), result.mic);
+  add(t("ui.call_output"), result.system);
+  for (const suggestion of result.suggestions || [])
+    box.append(node("span", "muted", "→ " + suggestion.description));
+}
+async function loadCalls() {
+  const data = await api("/api/calls");
+  calls = data.calls || [];
+  renderCalls();
+}
+function renderCalls() {
+  if (!i18nReady) return;
+  const parent = $("calls");
+  if (!parent) return;
+  parent.replaceChildren();
+  if (!calls.length) {
+    parent.append(node("div", "recording-empty", t("ui.call_empty")));
+    return;
+  }
+  for (const item of calls) {
+    const card = node("article", "recording-card");
+    const head = node("div", "recording-head");
+    const title = node("div", "recording-title");
+    title.append(node("strong", "", item.name || item.id));
+    const meta = node("div", "recording-meta");
+    meta.append(node("span", "", new Date((item.created_at || 0) * 1000).toLocaleString()),
+      node("span", "", durationText(item.duration_ms)),
+      node("span", "", bytesText(item.size_bytes)));
+    if (item.sources?.mic) meta.append(node("span", "", t("ui.call_microphone") + ": " +
+      (item.sources.mic.description || item.sources.mic.name)));
+    title.append(meta);
+    const status = node("span", "pill recording-status", callrecLabel(item.status));
+    status.dataset.state = item.status || "idle";
+    if (item.levels && item.levels.mic === null) {
+      title.append(node("span", "pill callrec-warning", t("ui.call_mic_silent")));
+    }
+    if (item.levels && item.levels.system === null) {
+      title.append(node("span", "pill callrec-warning", t("ui.call_output_silent")));
+    }
+    head.append(title, status);
+    card.append(head);
+    if (item.status !== "recording" && item.audio) {
+      const audio = document.createElement("audio");
+      audio.controls = true;
+      audio.preload = "none";
+      audio.src = item.audio;
+      card.append(audio);
+    }
+    const transcript = node("p", "recording-transcript" + (item.transcript ? "" : " empty"),
+      item.transcript || (item.status === "transcribing" ? t("ui.call_transcribing") : "—"));
+    card.append(transcript);
+    const actions = node("div", "recording-actions");
+    if (item.transcript) actions.append(button(t("ui.call_copy"), guarded(async () => {
+      await navigator.clipboard.writeText(item.transcript); notice(t("msg.ui.copied"));
+    }), "subtle"));
+    actions.append(button(t("ui.call_rename"), guarded(async () => {
+      const name = window.prompt(t("ui.call_rename"), item.name || "");
+      if (!name?.trim()) return;
+      await api(`/api/calls/${item.id}`, {name: name.trim()}, "PATCH");
+      await loadCalls();
+    }), "subtle"));
+    if (item.status !== "recording") {
+      const wav = node("a", "button", t("ui.call_download_wav"));
+      wav.href = item.audio; wav.download = `${item.name || item.id}.wav`;
+      actions.append(wav);
+      if (item.transcript) {
+        const txt = node("a", "button", t("ui.call_download_txt"));
+        txt.href = item.text; txt.download = `${item.name || item.id}.txt`;
+        actions.append(txt);
+      }
+      actions.append(button(t("ui.call_retry"), guarded(async () => {
+        await api(`/api/calls/${item.id}/transcribe`, {});
+        await loadCalls();
+      }), "subtle"));
+    }
+    actions.append(button(t("ui.call_delete"), guarded(async () => {
+      if (!window.confirm(t("ui.call_confirm_delete"))) return;
+      await api(`/api/calls/${item.id}`, {}, "DELETE");
+      await loadCalls();
+    }), "danger"));
+    card.append(actions);
+    parent.append(card);
+  }
+}
+async function refreshCallsPage() {
+  await loadCallDevices();
+  updateCallrec(await api("/api/calls/state"));
+  await loadCalls();
+  if (capabilities?.callrec && capabilities.callrec.available === false) {
+    $("callrec-toggle").disabled = true;
+    $("callrec-probe").disabled = true;
+    $("callrec-probe-result").textContent = t("ui.call_unavailable");
+  }
+}
 function updateMicIndicator(voice) {
   const indicator = $("mic-indicator"), label = $("mic-label");
   if (!indicator) return;
@@ -724,12 +875,14 @@ async function refresh() {
   homeScenes.update();
   updateVoice(state.voice);
   if (state.dictaphone) updateDictaphone(state.dictaphone);
+  if (state.callrec) updateCallrec(state.callrec);
   if (state.config_error || state.device.error) notice(state.config_error || state.device.error);
 }
 function scheduleRefresh() { clearTimeout(refreshTimer); refreshTimer=setTimeout(guarded(refresh),100); }
 async function load() {
   config=await api("/api/config");
   config.dictaphone ||= {backend:"",max_seconds:10800,auto_transcribe:true};
+  config.callrec ||= {source:"",sink:"",max_seconds:10800,backend:"",auto_transcribe:true,beep:true};
   config.auto_follow ||= {enabled:false,default_profile:config.active_profile,default_layer:0,rules:[]};
   profile=config.active_profile; layer=config.active_layer; dirty=false;ensureLibrary(config);
   renderProfiles(); renderBindings(); renderForms();renderPresets(); $("dirty").textContent=t("ui.configuration_loaded");
@@ -781,6 +934,18 @@ $("delete-profile").onclick=guarded(async () => {
 $("activate").onclick=guarded(async () => { config.active_profile=profile; config.active_layer=layer; config.auto_follow.enabled=false; changed(); await save(); });
 async function save() { await api("/api/config",config,"PUT"); dirty=false; $("dirty").textContent=t("ui.saved"); notice(""); await refresh();followUI.render(); }
 $("dictaphone-toggle").onclick=guarded(async()=>{await api("/api/dictaphone",{operation:"toggle"});await refreshDictaphone();});
+$("callrec-toggle").onclick=guarded(async()=>{await api("/api/calls",{operation:"toggle"});updateCallrec(await api("/api/calls/state"));await loadCalls();});
+$("callrec-probe").onclick=guarded(async()=>{
+  const button=$("callrec-probe");button.disabled=true;
+  $("callrec-probe-result").textContent=t("ui.call_checking");
+  try{
+    const data=await api("/api/calls/probe",{source:config.callrec.source,sink:config.callrec.sink});
+    renderCallProbe(data.probe);
+  }finally{button.disabled=false;}
+});
+for(const [id,key] of [["callrec-source","source"],["callrec-sink","sink"]])$(id).onchange=guarded(async()=>{
+  config.callrec[key]=$(id).value;changed();await save();
+});
 $("dictaphone-search").oninput=()=>{recordingQuery=$("dictaphone-search").value;renderRecordings();};
 $("dictaphone-profile").onclick=guarded(async()=>{
   if(!config.profiles.dictaphone){
@@ -881,7 +1046,9 @@ document.addEventListener("vibetool:language",async()=>{
   try { presetCatalog=await api("/api/presets"); } catch (error) { console.error("preset catalog failed", error); }
   renderPresets();
   if(dictaphoneState)updateDictaphone(dictaphoneState);
+  if(callrecState)updateCallrec(callrecState);
   if(currentPage==="dictaphone")renderRecordings();
+  if(currentPage==="calls")renderCalls();
   $("dirty").textContent = dirty ? t("ui.unsaved_changes") : t("ui.configuration_loaded");
 });
 window.addEventListener("beforeunload",event=>{if(dirty){event.preventDefault();event.returnValue="";}});
@@ -893,7 +1060,7 @@ window.addEventListener("beforeunload",event=>{if(dirty){event.preventDefault();
   presetCatalog=await api("/api/presets");
   await load();
   ensurePageSave();await loadVoiceModels();
-  if(["workspace","voice","dictaphone","settings"].includes(location.hash.slice(1)))showPage(location.hash.slice(1));
+  if(["workspace","voice","dictaphone","calls","settings"].includes(location.hash.slice(1)))showPage(location.hash.slice(1));
   const stream=new EventSource("/api/events");
   stream.onmessage=event=>{
     const data=JSON.parse(event.data);
@@ -901,7 +1068,9 @@ window.addEventListener("beforeunload",event=>{if(dirty){event.preventDefault();
     if(data.type==="control") inputFeedback(data);
     if(data.type==="voice")updateVoice(data);
     if(data.type==="dictaphone")updateDictaphone(data);
+    if(data.type==="call")updateCallrec(data);
     if(data.type==="recordings_changed")guarded(loadRecordings)();
+    if(data.type==="calls_changed")guarded(loadCalls)();
     if(data.type==="state_changed" || data.type==="device")scheduleRefresh();
     if(data.type==="error" || data.type==="notice")notice(data.message);
     // Keep transcripts out of the event log.

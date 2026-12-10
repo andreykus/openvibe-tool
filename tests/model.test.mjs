@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {newAction,setBinding,addProfile,shortcutFromEvent,resolveBinding,saveLibraryItem,libraryUsage,macroFromCode,macroToCode,validShortcut,activeVoiceBinding,setRotationMode,rotationModeFor,rotationModes} from "../web/model.mjs";
+import {newAction,setBinding,addProfile,shortcutFromEvent,resolveBinding,saveLibraryItem,libraryUsage,macroFromCode,macroToCode,validShortcut,activeVoiceBinding,setRotationMode,rotationModeFor,rotationModes,validateActionDraft} from "../web/model.mjs";
 
 function config() {
   return {profiles:{default:{name:"Default",layers:Array.from({length:4},()=>({bindings:{top:{single:{type:"none"}}}}))}}};
@@ -90,6 +90,18 @@ test("preset voice copy resolves inherited bindings from the active layer",()=>{
   assert.deepEqual(binding,{single:{type:"shortcut",keys:"RIGHTALT",mode:"hold"}});
   binding.single.keys="CTRL+D";
   assert.equal(value.profiles.default.layers[0].bindings.top.single.keys,"RIGHTALT");
+});
+
+test("call recording action is a single edge with a validated operation",()=>{
+  const action=newAction("callrec");
+  assert.deepEqual(action,{type:"callrec",operation:"toggle"});
+  validateActionDraft(action);
+  assert.throws(()=>validateActionDraft({type:"callrec",operation:"bad"}));
+  const value=config();
+  setBinding(value,"default",0,"top","double",{type:"text",value:"d"});
+  setBinding(value,"default",0,"top","single",action);
+  assert.deepEqual(Object.keys(value.profiles.default.layers[0].bindings.top),["single"]);
+  assert.throws(()=>validateActionDraft({type:"macro",steps:[action]}));
 });
 
 test("rotation modes preserve other controls, layers and profiles",()=>{

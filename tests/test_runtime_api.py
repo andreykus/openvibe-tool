@@ -1,4 +1,5 @@
 import http.client
+import io
 import json
 import os
 import queue
@@ -23,6 +24,69 @@ class RuntimeTests(unittest.TestCase):
     def tearDown(self):
         self.runtime.close()
         self.temp.cleanup()
+
+    def _callrec_audio(self):
+        from contextlib import ExitStack
+
+        class FakeProcess:
+            pid = 0
+
+            def __init__(self):
+                self.stdout = io.BytesIO(b"\0\0" * 1600)
+
+            def poll(self):
+                return 0
+
+        stack = ExitStack()
+        stack.enter_context(mock.patch("vibetool.audio_devices.available", return_value=True))
+        stack.enter_context(mock.patch("vibetool.audio_devices.resolve", return_value={
+            "mic": {"name": "mic", "description": "Mic", "default": True},
+            "system": {"name": "sink.monitor", "description": "Monitor",
+                       "default": True, "sink": "sink", "monitor": "sink.monitor"}}))
+        stack.enter_context(mock.patch("vibetool.callrec.subprocess.Popen",
+                                      side_effect=lambda *args, **kwargs: FakeProcess()))
+        stack.enter_context(mock.patch("vibetool.callrec.terminate"))
+        stack.enter_context(mock.patch("vibetool.callrec.cue"))
+        return stack
+
+    def test_callrec_and_push_to_talk_run_together(self):
+        with self._callrec_audio():
+            self.runtime.callrec_action("start")
+            self.assertEqual(self.runtime.callrec.state, "recording")
+            with mock.patch.object(self.runtime.voice, "start") as started, \
+                    mock.patch.object(self.runtime.voice, "stop") as stopped:
+                self.runtime.simulate = False
+                self.runtime.dispatch("top", {"type": "voice", "operation": "ptt"}, "press")
+                self.runtime.dispatch("top", {"type": "voice", "operation": "ptt"}, "release")
+            started.assert_called_once()
+            stopped.assert_called_once()
+            self.assertEqual(self.runtime.callrec.state, "recording")
+            self.runtime.callrec.stop()
+
+    def test_callrec_and_dictaphone_run_together(self):
+        with self._callrec_audio():
+            self.runtime.callrec_action("start")
+            with mock.patch.object(self.runtime.dictaphone, "start") as started:
+                self.runtime.dictaphone_action("toggle")
+                started.assert_called_once()
+            self.assertEqual(self.runtime.callrec.state, "recording")
+            self.runtime.callrec.stop()
+
+    def test_second_callrec_is_reported_without_resetting_the_session(self):
+        with self._callrec_audio():
+            self.runtime.callrec_action("start")
+            while not self.client.empty():
+                self.client.get_nowait()
+            error = self.runtime.callrec_action("start")
+            self.assertTrue(error)
+            self.assertEqual(self.runtime.callrec.state, "recording")
+            notices = []
+            while not self.client.empty():
+                event = self.client.get_nowait()
+                if event.get("type") == "notice":
+                    notices.append(event.get("message"))
+            self.assertTrue(any(error in message for message in notices))
+            self.runtime.callrec.stop()
 
     def test_erase_removes_the_last_claimed_transcript(self):
         self.runtime.voice.last_text = "привет"
@@ -215,6 +279,91 @@ class APITests(unittest.TestCase):
                 self.assertEqual(json.loads(raw)["recordings"], [])
         headers = {"X-VibeTool-Token": self.server.token}
         self.assertEqual(self.request("/api/dictaphone", {"operation": "bad"}, "POST", headers)[0], 400)
+
+    def test_callrec_state_and_validation(self):
+        status, raw = self.request("/api/calls/state")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(raw)["state"], "idle")
+        headers = {"X-VibeTool-Token": self.server.token}
+        self.assertEqual(self.request("/api/calls", {"operation": "bad"}, "POST", headers)[0], 400)
+        with mock.patch.object(self.runtime, "callrec_action") as action:
+            action.return_value = None
+            status, raw = self.request("/api/calls", {"operation": "start"}, "POST", headers)
+            self.assertEqual(status, 200)
+            action.assert_called_once_with("start")
+            self.assertEqual(json.loads(raw)["call"]["state"], "idle")
+
+    def test_callrec_busy_is_reported_as_400(self):
+        headers = {"X-VibeTool-Token": self.server.token}
+        with mock.patch.object(self.runtime, "callrec_action", return_value="busy") as action:
+            status, raw = self.request("/api/calls", {"operation": "start"}, "POST", headers)
+        self.assertEqual(status, 400)
+        self.assertIn("busy", json.loads(raw)["error"])
+        action.assert_called_once_with("start")
+
+    def test_callrec_devices_and_probe(self):
+        devices = {"sources": [{"name": "mic", "description": "Mic", "kind": "source",
+                                "is_monitor": False, "is_default": True, "available": True}],
+                   "sinks": [{"name": "sink", "description": "Output", "kind": "sink",
+                              "is_monitor": False, "is_default": True, "available": True}]}
+        with mock.patch("vibetool.audio_devices.devices", return_value=dict(devices)):
+            status, raw = self.request("/api/calls/devices")
+        self.assertEqual(status, 200)
+        body = json.loads(raw)
+        self.assertEqual(body["sources"][0]["name"], "mic")
+        self.assertEqual(body["selected"], {"source": "", "sink": ""})
+        probe = {"duration_ms": 1500,
+                 "mic": {"level_dbfs": -20.0, "ok": True, "reason": ""},
+                 "system": {"level_dbfs": None, "ok": False, "reason": "silent"},
+                 "suggestions": []}
+        headers = {"X-VibeTool-Token": self.server.token}
+        with mock.patch("vibetool.audio_devices.probe", return_value=probe) as called:
+            status, raw = self.request("/api/calls/probe", {"source": "mic", "sink": "sink"},
+                                       "POST", headers)
+        self.assertEqual(status, 200)
+        called.assert_called_once_with("mic", "sink")
+        self.assertEqual(json.loads(raw)["probe"]["mic"]["ok"], True)
+        self.assertEqual(self.request("/api/calls/probe", {"source": 1}, "POST", headers)[0], 400)
+
+    def test_callrec_recordings_api(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            call_id = "20261209-181500-a1b2c3"
+            import wave
+            with wave.open(str(root / (call_id + ".wav")), "wb") as output:
+                output.setnchannels(1)
+                output.setsampwidth(2)
+                output.setframerate(16000)
+                output.writeframes(b"\0\0" * 1600)
+            (root / (call_id + ".json")).write_text(json.dumps({
+                "id": call_id, "name": "Созвон", "created_at": 1, "duration_ms": 100,
+                "size_bytes": 3200, "status": "ready", "transcript": "привет",
+                "backend": "", "error": ""}), encoding="utf-8")
+            headers = {"X-VibeTool-Token": self.server.token}
+            with mock.patch("vibetool.callrec.calls_dir", return_value=root):
+                status, raw = self.request("/api/calls")
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(raw)["calls"][0]["name"], "Созвон")
+                status, raw = self.request("/api/calls/" + call_id + "/audio",
+                                           headers={"Range": "bytes=0-99"})
+                self.assertEqual(status, 206)
+                self.assertEqual(len(raw), 100)
+                status, raw = self.request("/api/calls/" + call_id + "/text")
+                self.assertEqual(status, 200)
+                self.assertEqual(raw.decode("utf-8"), "привет")
+                status, raw = self.request("/api/calls/" + call_id, {"name": "Новое"},
+                                           "PATCH", headers)
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(raw)["call"]["name"], "Новое")
+                with mock.patch.object(self.runtime.callrec, "retry",
+                                       return_value={"id": call_id, "status": "transcribing"}):
+                    status, raw = self.request("/api/calls/" + call_id + "/transcribe", {},
+                                               "POST", headers)
+                    self.assertEqual(status, 200)
+                    self.assertEqual(json.loads(raw)["call"]["status"], "transcribing")
+                self.assertEqual(self.request("/api/calls/" + call_id, {}, "DELETE", headers)[0], 200)
+                self.assertEqual(self.request("/api/calls")[0], 200)
+                self.assertEqual(json.loads(self.request("/api/calls")[1])["calls"], [])
 
     def test_window_listing_and_cli_launcher_are_bounded(self):
         with mock.patch("vibetool.follow.windows", return_value=[{"id": "0x1", "title": "App", "wm_class": "app.App", "role": ""}]):

@@ -16,6 +16,8 @@ from .protocol import lighting_commands
 from .uinput import FakeInput, UInput
 from .voice import Voice
 from .dictaphone import Dictaphone
+from .callrec import CallRecorder
+from . import audio_devices
 from . import voice_backends
 from . import voice_install
 from . import follow
@@ -39,6 +41,8 @@ class Runtime:
         self.voice = Voice(lambda: self.store.value["voice"], self.bus, self.deliver_voice)
         self.dictaphone = Dictaphone(lambda: self.store.value["dictaphone"],
                                      lambda: self.store.value, self.bus)
+        self.callrec = CallRecorder(lambda: self.store.value["callrec"],
+                                    lambda: self.store.value, self.bus)
         self.installer = voice_install.Installer()
         self.runner = ActionRunner(self.backend, self.bus, self.deliver_text,
                                    self.switch, self.voice_action, simulate)
@@ -66,6 +70,13 @@ class Runtime:
 
     def selection(self):
         return self.follow_selection or (self.store.value["active_profile"], self.store.value["active_layer"])
+
+    def recover_calls(self):
+        """Finalise recordings interrupted by a previous crash, once at daemon start."""
+        try:
+            self.callrec.recover()
+        except OSError:
+            pass
 
     def install_voice(self, model_id):
         def publish(event):
@@ -101,6 +112,17 @@ class Runtime:
             if focused and time.monotonic() - moment > self.focus_ttl:
                 return False  # The client closed while focused and stopped the heartbeat.
             return focused
+
+    def voice_claim(self, app=None):
+        """Only the focused client may claim, so a background terminal cannot steal the text."""
+        with self.lock:
+            if app:
+                if self.focus_state(app) is False:
+                    return ""
+                focused = {name for name in self.focus if self.focus_state(name)}
+                if focused and app not in focused:
+                    return ""
+        return self.voice.claim()
 
     def bindings(self, control):
         config = self.store.value
@@ -164,6 +186,8 @@ class Runtime:
                 self.bus.publish("simulated_action", action="voice_" + edge)
         elif kind == "dictaphone":
             self.dictaphone_action(action.get("operation", "toggle"))
+        elif kind == "callrec":
+            self.callrec_action(action.get("operation", "toggle"))
         elif kind in ("layer", "profile"):
             # Layer changes must take effect before the next physical edge.
             self.switch(action)
@@ -185,6 +209,20 @@ class Runtime:
             self.bus.publish("notice", message=t("msg.dictaphone.voice_busy"))
             return
         self.dictaphone.start()
+
+    def callrec_action(self, operation):
+        if operation == "stop":
+            self.callrec.stop()
+            return None
+        if operation == "toggle" and self.callrec.state == "recording":
+            self.callrec.stop()
+            return None
+        try:
+            self.callrec.start()
+        except ValueError as exc:
+            self.bus.publish("notice", message=str(exc))
+            return str(exc)
+        return None
 
     def voice_action(self, operation):
         if operation == "cancel":
@@ -323,6 +361,7 @@ class Runtime:
                 "preview": self.preview_until > time.monotonic(),
                 "last_raw": self.last_raw, "voice": self.voice.snapshot(),
                 "dictaphone": self.dictaphone.snapshot(),
+                "callrec": self.callrec.snapshot(),
                 "language": i18n.current(), "languages": i18n.available(),
                 "theme": self.settings.value.get("theme", "dark"),
                 "accent": self.settings.value.get("accent", "amber"),
@@ -375,6 +414,8 @@ class Runtime:
             "recorder": ("parec" if shutil.which("parec")
                          else "pw-record" if shutil.which("pw-record") else None),
             "parec": bool(shutil.which("parec")),
+            "callrec": {"available": audio_devices.available(),
+                        "recorder": "parec" if shutil.which("parec") else None},
             "vinput": {
                 "fcitx5_on_path": bool(shutil.which("fcitx5")),
                 "cli_on_path": bool(shutil.which("vinput")),
@@ -476,6 +517,7 @@ class Runtime:
                         self.bus.publish("state_changed")
             self.voice.tick()
             self.dictaphone.tick()
+            self.callrec.tick()
 
     def close(self):
         self.stop_event.set()
@@ -487,5 +529,6 @@ class Runtime:
             self.cancel()
             self.device.close()
         self.voice.close()
+        self.callrec.close()
         self.runner.close()
         self.helper.close()

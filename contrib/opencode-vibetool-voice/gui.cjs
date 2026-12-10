@@ -51,6 +51,9 @@ module.exports = {
       const [voice, setVoice] = createSignal({ state: "offline" })
       let alive = true
       let reachable = null
+      let windowFocused = typeof document !== "undefined" && typeof document.hasFocus === "function"
+        ? document.hasFocus()
+        : true
 
       const insert = (text) => {
         const screen = ctx.screen && ctx.screen.current ? ctx.screen.current() : undefined
@@ -65,7 +68,11 @@ module.exports = {
 
       const claim = async () => {
         try {
-          const response = await fetch(CLAIM, { method: "POST" })
+          const response = await fetch(CLAIM, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ app: "opencode-desktop" }),
+          })
           if (!response.ok) return null
           const data = await response.json()
           return typeof data.text === "string" && data.text ? data.text : null
@@ -85,7 +92,7 @@ module.exports = {
             console.info("[vibetool] microphone pill connected")
           }
           setVoice({ state: normalize(data.state) })
-          if (data.state === "ready" && data.text) {
+          if (data.state === "ready" && data.text && windowFocused) {
             // Claim first: two OpenCode windows must not insert the same transcript.
             const text = await claim()
             if (text && alive) insert(text)
@@ -121,9 +128,9 @@ module.exports = {
         }
       }
       const hasWindow = typeof window !== "undefined" && typeof document !== "undefined"
-      const onFocus = () => { reportFocus(true); void poll() }
-      const onBlur = () => reportFocus(false)
-      const onHide = () => reportFocus(false)
+      const onFocus = () => { windowFocused = true; reportFocus(true); void poll() }
+      const onBlur = () => { windowFocused = false; reportFocus(false) }
+      const onHide = () => { windowFocused = false; reportFocus(false) }
       let heartbeat = null
       if (hasWindow) {
         window.addEventListener("focus", onFocus)
