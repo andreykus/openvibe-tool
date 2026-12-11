@@ -56,6 +56,7 @@ install -D -m 644 docs/installation.md "$task_stage/usr/share/doc/vibetool/docs/
 install -D -m 644 docs/advanced-setup.md "$task_stage/usr/share/doc/vibetool/docs/advanced-setup.md"
 install -D -m 644 docs/fcitx5-vinput.md "$task_stage/usr/share/doc/vibetool/docs/fcitx5-vinput.md"
 install -D -m 644 docs/auto-follow.md "$task_stage/usr/share/doc/vibetool/docs/auto-follow.md"
+install -D -m 644 docs/call-recording.md "$task_stage/usr/share/doc/vibetool/docs/call-recording.md"
 install -m 644 LICENSE "$task_stage/usr/share/doc/vibetool/copyright"
 cat > "$task_stage/DEBIAN/control" <<EOF
 Package: vibetool
@@ -67,7 +68,7 @@ Priority: optional
 Architecture: $arch
 Maintainer: VibeTool contributors <vibetool@localhost>
 Depends: python3 (>= 3.8), python3-gi, gir1.2-gtk-3.0, libgtk-3-bin, x11-utils, xdg-utils, udev, systemd, kmod, adduser, libnss3, libgbm1, libasound2 | libasound2t64, libxss1, libxtst6, libatk-bridge2.0-0, libatk1.0-0, libcups2, libdrm2, libxkbcommon0, libxcomposite1, libxdamage1, libxrandr2, libpango-1.0-0, libcairo2
-Recommends: pulseaudio-utils | pipewire-bin, wmctrl, gnome-terminal
+Recommends: pulseaudio-utils, wmctrl, gnome-terminal
 Description: Ulanzi AU05 userspace driver and local configuration UI
  Python HID and uinput driver, browser configuration interface, gestures,
  profiles, macros and optional speech transcription.

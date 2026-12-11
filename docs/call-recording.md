@@ -7,10 +7,11 @@
 ## Требования
 
 - Linux с PulseAudio или PipeWire + `pipewire-pulse`.
-- Пакет `pulseaudio-utils` (`pactl`, `parec`); в `.deb` он попадает через
-  `Recommends: pulseaudio-utils | pipewire-bin`. Если `pipewire-bin` уже стоит,
-  apt может не поставить `pulseaudio-utils` — тогда функция честно сообщает о
-  недоступности; поставьте пакет вручную.
+- Пакет `pulseaudio-utils` (`pactl`, `parec`). В `.deb` он объявлен в
+  `Recommends`, поэтому `apt install ./vibetool_*.deb` ставит его автоматически.
+  Если пакет ставили с `--no-install-recommends` или утилит нет, установите
+  вручную: `sudo apt install pulseaudio-utils`. Проверка:
+  `pactl info` и `command -v parec`.
 - Чистый PipeWire без pulse-слоя не поддерживается: monitor системного выхода
   доступен только через PulseAudio-совместимый API.
 

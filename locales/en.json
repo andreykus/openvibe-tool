@@ -230,6 +230,7 @@
   "ui.call_output": "Output (other side)",
   "ui.call_output_silent": "Output was silent",
   "ui.call_ready": "Ready",
+  "ui.call_recorded": "Recorded",
   "ui.call_recording": "Recording",
   "ui.call_recovered": "Recovered",
   "ui.call_rename": "Rename",

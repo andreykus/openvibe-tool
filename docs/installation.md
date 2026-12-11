@@ -13,6 +13,9 @@
 - Доступ в интернет — только для установки пакета и загрузки модели. Само
   распознавание работает офлайн.
 - Пароль администратора: установка пакета требует `sudo`.
+- Для записи созвонов — PulseAudio-совместимый звуковой слой (в Ubuntu это
+  обычно `pipewire-pulse`) и пакет `pulseaudio-utils`. Пакет объявлен в `.deb`
+  как `Recommends` и ставится автоматически при обычном `apt install`.
 
 ## 2. Поддерживаемые системы
 
@@ -42,7 +45,7 @@ echo "$XDG_SESSION_TYPE"
 Если пакет уже скачан в текущий каталог:
 
 ```sh
-sudo apt install ./vibetool_0.9.3_amd64.deb
+sudo apt install ./vibetool_0.9.5_amd64.deb
 ```
 
 Затем переподключите приёмник AU05 и откройте приложение
@@ -77,7 +80,7 @@ ls -lh dist/vibetool_*_amd64.deb
 Используйте `apt`, а не `dpkg`: `apt` сам подтянет зависимости.
 
 ```sh
-sudo apt install ./vibetool_0.9.3_amd64.deb
+sudo apt install ./vibetool_0.9.5_amd64.deb
 ```
 
 Если вы всё же использовали `dpkg -i` и увидели ошибку зависимостей:
@@ -193,7 +196,7 @@ Sherpa. Есть два режима:
 установите его вместе с основным:
 
 ```sh
-sudo apt install ./vibetool_0.9.3_amd64.deb ./vibetool-gigaam_0.9.3_amd64.deb
+sudo apt install ./vibetool_0.9.5_amd64.deb ./vibetool-gigaam_0.9.5_amd64.deb
 ```
 
 Пакет `vibetool-gigaam` содержит модель и изолированный ONNX Runtime, поэтому
@@ -433,6 +436,21 @@ ss -ltnp 'sport = :8765'
 6. Если текст не вставляется в терминале, проверьте `wl-copy` (Wayland) или
    `xclip` (X11) — без них остаётся запасной путь OSC 52, а при открытом диалоге
    текст остаётся в буфере.
+
+### 11.8. Вкладка «Созвоны» недоступна
+
+Проверьте, что установлены утилиты PulseAudio-совместимого слоя:
+
+```sh
+pactl info
+command -v parec
+sudo apt install pulseaudio-utils
+systemctl --user restart vibetool
+```
+
+На чистом PipeWire без `pipewire-pulse` запись созвонов не поддерживается:
+monitor системного выхода доступен только через PulseAudio-API. Включите
+`pipewire-pulse` или установите `pulseaudio`.
 
 ## 12. Где лежат файлы
 

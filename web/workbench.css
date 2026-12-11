@@ -356,7 +356,8 @@ input::placeholder,textarea::placeholder {color:#7e8b87}
 .recording-title { min-width: 0; }
 .recording-title strong { display: block; font-size: 15px; font-weight: 550; overflow-wrap: anywhere; }
 .recording-meta { display: flex; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: 11px; margin-top: 5px; }
-.recording-status { white-space: nowrap; }
+.recording-status { white-space: nowrap; font-size: 12px; color: var(--muted); }
+.recording-status[data-state="ready"] { color: var(--green); }
 .recording-status[data-state="recording"] { color: var(--danger); }
 .recording-status[data-state="transcribing"] { color: var(--accent); }
 .recording-status[data-state="error"] { color: var(--danger); }

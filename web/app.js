@@ -666,7 +666,7 @@ async function refreshDictaphone() {
 function callrecLabel(state) {
   return {idle: t("ui.call_ready"), recording: t("ui.call_recording"),
     finalizing: t("ui.call_finalizing"), recovered: t("ui.call_recovered"),
-    transcribing: t("ui.call_transcribing"), ready: t("ui.call_ready"),
+    transcribing: t("ui.call_transcribing"), ready: t("ui.call_recorded"),
     error: t("ui.call_error")}[state] || t("ui.call_ready");
 }
 function updateCallrec(snapshot) {
@@ -682,7 +682,6 @@ function updateCallrec(snapshot) {
     headerIndicator.hidden = !recording;
     $("callrec-indicator-label").textContent = t("ui.call_recording");
   }
-  $("callrec-state").textContent = callrecLabel(snapshot.state);
   callrecStartedAt = Date.now() - (snapshot.elapsed || 0) * 1000;
   $("callrec-timer").textContent = clockText(snapshot.elapsed || 0);
   clearInterval(callrecClock);
@@ -730,7 +729,7 @@ async function loadCalls() {
 }
 function renderCalls() {
   if (!i18nReady) return;
-  const parent = $("calls");
+  const parent = $("call-recordings");
   if (!parent) return;
   parent.replaceChildren();
   if (!calls.length) {
@@ -749,7 +748,7 @@ function renderCalls() {
     if (item.sources?.mic) meta.append(node("span", "", t("ui.call_microphone") + ": " +
       (item.sources.mic.description || item.sources.mic.name)));
     title.append(meta);
-    const status = node("span", "pill recording-status", callrecLabel(item.status));
+    const status = node("span", "recording-status", callrecLabel(item.status));
     status.dataset.state = item.status || "idle";
     if (item.levels && item.levels.mic === null) {
       title.append(node("span", "pill callrec-warning", t("ui.call_mic_silent")));

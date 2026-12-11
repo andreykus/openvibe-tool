@@ -230,6 +230,7 @@
   "ui.call_output": "输出（对方）",
   "ui.call_output_silent": "输出没有声音",
   "ui.call_ready": "就绪",
+  "ui.call_recorded": "已录制",
   "ui.call_recording": "正在录音",
   "ui.call_recovered": "已恢复",
   "ui.call_rename": "重命名",

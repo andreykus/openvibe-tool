@@ -230,6 +230,7 @@
   "ui.call_output": "Выход (собеседник)",
   "ui.call_output_silent": "Выход молчал",
   "ui.call_ready": "Готово",
+  "ui.call_recorded": "Записано",
   "ui.call_recording": "Идёт запись",
   "ui.call_recovered": "Восстановлено",
   "ui.call_rename": "Переименовать",

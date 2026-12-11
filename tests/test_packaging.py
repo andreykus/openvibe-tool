@@ -18,6 +18,12 @@ class UdevRuleTests(unittest.TestCase):
                 self.assertIn('idVendor}=="fff1"', line)
                 self.assertIn('idProduct}=="00dd"', line)
 
+    def test_call_recording_tools_are_recommended(self):
+        script = (ROOT / "scripts" / "build-deb.sh").read_text(encoding="utf-8")
+        line = next(line for line in script.splitlines() if line.startswith("Recommends:"))
+        self.assertIn("pulseaudio-utils", line)
+        self.assertNotIn("pulseaudio-utils | pipewire-bin", line)
+
     def test_postinst_does_not_require_a_relogin(self):
         script = (ROOT / "packaging" / "postinst").read_text(encoding="utf-8")
         self.assertNotIn("log out/in", script)

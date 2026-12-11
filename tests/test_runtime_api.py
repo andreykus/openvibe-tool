@@ -18,11 +18,14 @@ from vibetool.server import Server
 class RuntimeTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
+        self.env = mock.patch.dict(os.environ, {"XDG_DATA_HOME": self.temp.name})
+        self.env.start()
         self.runtime = Runtime(Path(self.temp.name) / "config.json", simulate=True)
         self.client = self.runtime.bus.subscribe()
 
     def tearDown(self):
         self.runtime.close()
+        self.env.stop()
         self.temp.cleanup()
 
     def _callrec_audio(self):
