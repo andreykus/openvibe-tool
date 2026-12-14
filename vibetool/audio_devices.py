@@ -20,6 +20,7 @@ from .i18n import t
 RATE = 16000
 CHANNELS = 1
 SILENCE_DBFS = -50.0
+TRIM = 0.002
 
 
 def available():
@@ -65,24 +66,45 @@ def _short(kind):
     return items
 
 
-def _descriptions(kind):
-    """``pactl list sources|sinks`` -> name to human readable description."""
+def _details(kind):
+    """``pactl list sources|sinks`` -> description and active port per device.
+
+    Headphones and a headset microphone are not separate devices in PulseAudio:
+    they are ports of one card, and GNOME names the device after its active port.
+    The port names are reported so the UI can show "Headphones" like the system
+    settings do, even though the sink behind it stays the same.
+    """
     result = {}
     try:
         output = _pactl("list", kind).stdout
     except (OSError, subprocess.SubprocessError):
         return result
-    name = description = ""
+    name = description = port = ""
+    ports = {}
+    in_ports = False
     for line in output.splitlines() + [""]:
         stripped = line.strip()
-        if stripped.startswith("Name:"):
-            name = stripped[5:].strip()
-        elif stripped.startswith("Description:"):
-            description = stripped[12:].strip()
-        elif not stripped:
+        if not stripped:
             if name:
-                result[name] = description or name
-            name = description = ""
+                result[name] = {"description": description or name, "port": port,
+                                "port_description": ports.get(port, "")}
+            name = description = port = ""
+            ports = {}
+            in_ports = False
+        elif stripped.startswith("Name:") and not in_ports:
+            name = stripped[5:].strip()
+        elif stripped.startswith("Description:") and not in_ports:
+            description = stripped[12:].strip()
+        elif stripped.startswith("Ports:"):
+            in_ports = True
+        elif stripped.startswith("Active Port:"):
+            in_ports = False
+            port = stripped[12:].strip()
+        elif in_ports and ": " in stripped:
+            port_name, port_description = stripped.split(": ", 1)
+            ports[port_name] = port_description.split(" (type:", 1)[0].strip()
+        elif stripped.startswith(("Properties:", "Formats:", "Monitor Source:")):
+            in_ports = False
     return result
 
 
@@ -103,15 +125,20 @@ def _pw_dump(kind):
         name = props.get("node.name") or ""
         if not name:
             continue
-        items.append({"name": name, "state": "",
+        items.append({"name": name, "state": "", "port": "", "port_description": "",
                       "description": props.get("node.description") or name})
     return items
 
 
 def _collect(kind):
-    descriptions = _descriptions(kind)
-    items = [{"name": item["name"], "description": descriptions.get(item["name"], item["name"]),
-              "state": item["state"]} for item in _short(kind)]
+    details = _details(kind)
+    items = []
+    for item in _short(kind):
+        info = details.get(item["name"]) or {}
+        items.append({"name": item["name"], "description": info.get("description") or item["name"],
+                      "port": info.get("port", ""),
+                      "port_description": info.get("port_description", ""),
+                      "state": item["state"]})
     if not items:
         items = _pw_dump(kind)
     return items
@@ -126,6 +153,7 @@ def devices():
     for item in _collect("sources"):
         sources.append({
             "name": item["name"], "description": item["description"], "kind": "source",
+            "port": item.get("port", ""), "port_description": item.get("port_description", ""),
             "is_monitor": item["name"].endswith(kind_suffix),
             "is_default": item["name"] == default_in, "available": True,
         })
@@ -133,19 +161,25 @@ def devices():
     for item in _collect("sinks"):
         sinks.append({
             "name": item["name"], "description": item["description"], "kind": "sink",
+            "port": item.get("port", ""), "port_description": item.get("port_description", ""),
             "is_monitor": False, "is_default": item["name"] == default_out, "available": True,
         })
     return {"sources": sources, "sinks": sinks}
 
 
-def description_of(name, kind=None):
+def _find(name, kind=None):
     for side, items in (("sources", devices()["sources"]), ("sinks", devices()["sinks"])):
         if kind and side != kind:
             continue
         for item in items:
             if item["name"] == name:
-                return item["description"]
-    return name
+                return item
+    return None
+
+
+def description_of(name, kind=None):
+    item = _find(name, kind)
+    return item["description"] if item else name
 
 
 def resolve(settings):
@@ -157,8 +191,11 @@ def resolve(settings):
     if not source:
         raise ValueError(t("msg.callrec.no_input"))
     monitor = sink + ".monitor"
+    mic = _find(source, "sources") or {}
     return {
-        "mic": {"name": source, "description": description_of(source, "sources"),
+        "mic": {"name": source, "description": mic.get("description") or source,
+                "port": mic.get("port", ""),
+                "port_description": mic.get("port_description", ""),
                 "default": not settings.get("source")},
         "system": {"name": monitor, "description": "Monitor of " + description_of(sink, "sinks"),
                    "default": not settings.get("sink"), "sink": sink, "monitor": monitor},
@@ -186,16 +223,26 @@ def capture(device, seconds):
 
 
 def level_dbfs(data):
-    """Peak level of s16le mono samples in dBFS, or None when there is no data."""
+    """Robust RMS level of s16le mono samples in dBFS, or None without a signal.
+
+    Peak-based levels lied twice: a single click was reported as 0 dBFS, and a
+    noise floor passed as a working microphone. The level is the RMS energy of
+    the capture with the loudest 0.2 % of samples trimmed, so one glitch cannot
+    pose as sound while speech keeps its real level.
+    """
     usable = len(data) - len(data) % 2
     if usable < 2:
         return None
     samples = array.array("h")
     samples.frombytes(data[:usable])
-    peak = max(max(samples), -min(samples))
-    if peak <= 0:
+    magnitudes = sorted(abs(sample) for sample in samples)
+    magnitudes = magnitudes[:max(1, int(len(magnitudes) * (1.0 - TRIM)))]
+    energy = 0
+    for magnitude in magnitudes:
+        energy += magnitude * magnitude
+    if energy <= 0:
         return None
-    return round(20 * math.log10(peak / 32768.0), 1)
+    return round(20 * math.log10(math.sqrt(energy / len(magnitudes)) / 32768.0), 1)
 
 
 def _side(data):
@@ -240,6 +287,7 @@ def probe(source, sink, seconds=1.5, alternative_seconds=1.0):
             result["suggestions"].append({
                 "kind": "source" if kind == "sources" else "sink",
                 "name": candidate["name"], "description": candidate["description"],
+                "port_description": candidate.get("port_description", ""),
                 "level_dbfs": level,
             })
             break

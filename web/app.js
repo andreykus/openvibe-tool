@@ -693,6 +693,10 @@ function updateCallrec(snapshot) {
   }
   if (snapshot.error) notice(snapshot.error);
 }
+function deviceLabel(description, portDescription) {
+  if (!portDescription || portDescription === description) return description;
+  return portDescription + " · " + description;
+}
 async function loadCallDevices() {
   callDeviceData = await api("/api/calls/devices");
   const source = $("callrec-source"), sink = $("callrec-sink");
@@ -701,13 +705,17 @@ async function loadCallDevices() {
   const defaultSource = callDeviceData.sources.find(item => item.is_default && !item.is_monitor);
   const defaultSink = callDeviceData.sinks.find(item => item.is_default);
   source.replaceChildren();
-  option(source, "", t("ui.call_default_microphone") + (defaultSource ? " · " + defaultSource.description : ""));
+  option(source, "", t("ui.call_default_microphone") + (defaultSource
+    ? " · " + deviceLabel(defaultSource.description, defaultSource.port_description) : ""));
   for (const item of callDeviceData.sources.filter(item => !item.is_monitor))
-    option(source, item.name, item.description + (item.is_default ? suffix : ""));
+    option(source, item.name, deviceLabel(item.description, item.port_description) +
+      (item.is_default ? suffix : ""));
   sink.replaceChildren();
-  option(sink, "", t("ui.call_default_output") + (defaultSink ? " · " + defaultSink.description : ""));
+  option(sink, "", t("ui.call_default_output") + (defaultSink
+    ? " · " + deviceLabel(defaultSink.description, defaultSink.port_description) : ""));
   for (const item of callDeviceData.sinks)
-    option(sink, item.name, item.description + (item.is_default ? suffix : ""));
+    option(sink, item.name, deviceLabel(item.description, item.port_description) +
+      (item.is_default ? suffix : ""));
   source.value = config.callrec.source || "";
   sink.value = config.callrec.sink || "";
 }
@@ -720,7 +728,8 @@ function renderCallProbe(result) {
   add(t("ui.call_microphone"), result.mic);
   add(t("ui.call_output"), result.system);
   for (const suggestion of result.suggestions || [])
-    box.append(node("span", "muted", "→ " + suggestion.description));
+    box.append(node("span", "muted", "→ " +
+      deviceLabel(suggestion.description, suggestion.port_description)));
 }
 async function loadCalls() {
   const data = await api("/api/calls");
@@ -746,7 +755,8 @@ function renderCalls() {
       node("span", "", durationText(item.duration_ms)),
       node("span", "", bytesText(item.size_bytes)));
     if (item.sources?.mic) meta.append(node("span", "", t("ui.call_microphone") + ": " +
-      (item.sources.mic.description || item.sources.mic.name)));
+      deviceLabel(item.sources.mic.description || item.sources.mic.name,
+        item.sources.mic.port_description)));
     title.append(meta);
     const status = node("span", "recording-status", callrecLabel(item.status));
     status.dataset.state = item.status || "idle";

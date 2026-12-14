@@ -55,6 +55,77 @@ class LevelTests(unittest.TestCase):
     def test_odd_bytes_are_ignored(self):
         self.assertIsNotNone(audio_devices.level_dbfs(tone(0.01, 1000) + b"\1"))
 
+    def test_a_single_click_is_not_a_level(self):
+        samples = [0] * 47999 + [-32768]
+        self.assertIsNone(audio_devices.level_dbfs(struct.pack("<48000h", *samples)))
+
+    def test_noise_floor_counts_as_silence(self):
+        # The AU05 microphone delivers only a noise floor: peak 133, RMS ~20.
+        noise = struct.pack("<3200h", *([20, -20, 60, -60] * 800))
+        level = audio_devices.level_dbfs(noise)
+        self.assertLess(level, audio_devices.SILENCE_DBFS)
+        self.assertFalse(audio_devices._side(noise)["ok"])
+
+    def test_speech_over_silence_is_a_level(self):
+        data = tone(0.4, 4000) + b"\0\0" * (audio_devices.RATE - 6400)
+        self.assertTrue(audio_devices._side(data)["ok"])
+
+
+class DeviceTests(unittest.TestCase):
+    SINK = "alsa_output.pci-0000_00_1f.3.analog-stereo"
+    SOURCE = "alsa_input.pci-0000_00_1f.3.analog-stereo"
+
+    def _patch(self, outputs):
+        def fake(*args):
+            return mock.Mock(stdout=outputs.get(" ".join(args), ""))
+        return mock.patch("vibetool.audio_devices._pactl", side_effect=fake)
+
+    def _sink_outputs(self):
+        return {
+            "get-default-sink": self.SINK,
+            "get-default-source": self.SOURCE,
+            "list short sinks": "63\t%s\tPipeWire\ts32le 2ch 48000Hz\tRUNNING\n" % self.SINK,
+            "list short sources": "64\t%s\tPipeWire\ts32le 2ch 48000Hz\tSUSPENDED\n" % self.SOURCE,
+            "list sinks": (
+                "Sink #63\n"
+                "\tState: RUNNING\n"
+                "\tName: %s\n"
+                "\tDescription: Built-in Audio Analog Stereo\n"
+                "\tPorts:\n"
+                "\t\tanalog-output-speaker: Speakers (type: Speaker, priority: 10000)\n"
+                "\t\tanalog-output-headphones: Headphones (type: Headphones, priority: 9900)\n"
+                "\tActive Port: analog-output-headphones\n"
+                "\tProperties:\n"
+                "\t\tdevice.description = \"Built-in Audio\"\n" % self.SINK),
+            "list sources": (
+                "Source #64\n"
+                "\tState: SUSPENDED\n"
+                "\tName: %s\n"
+                "\tDescription: Built-in Audio Analog Stereo\n"
+                "\tPorts:\n"
+                "\t\tanalog-input-internal-mic: Internal Microphone (type: Mic, priority: 8900)\n"
+                "\t\tanalog-input-headset-mic: Headset Microphone (type: Headset, priority: 8800)\n"
+                "\tActive Port: analog-input-headset-mic\n"
+                "\tProperties:\n" % self.SOURCE),
+        }
+
+    def test_active_port_is_reported_next_to_the_device(self):
+        with self._patch(self._sink_outputs()):
+            result = audio_devices.devices()
+        sink = result["sinks"][0]
+        self.assertEqual(sink["description"], "Built-in Audio Analog Stereo")
+        self.assertEqual(sink["port"], "analog-output-headphones")
+        self.assertEqual(sink["port_description"], "Headphones")
+        source = result["sources"][0]
+        self.assertEqual(source["port_description"], "Headset Microphone")
+
+    def test_description_of_keeps_the_device_name_for_the_monitor(self):
+        with self._patch(self._sink_outputs()):
+            resolved = audio_devices.resolve({"source": self.SOURCE, "sink": self.SINK})
+        self.assertEqual(resolved["mic"]["port_description"], "Headset Microphone")
+        self.assertEqual(resolved["system"]["description"],
+                         "Monitor of Built-in Audio Analog Stereo")
+
 
 class StorageTests(unittest.TestCase):
     def setUp(self):
