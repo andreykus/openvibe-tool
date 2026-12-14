@@ -47,7 +47,7 @@
 Откройте терминал в каталоге с пакетом `.deb` и выполните:
 
 ```sh
-sudo apt install ./vibetool_0.9.5_amd64.deb
+sudo apt install ./vibetool_0.9.6_amd64.deb
 ```
 
 Доступ к устройству и `/dev/uinput` выдаётся автоматически через udev `uaccess` — группа, повторный
