@@ -311,6 +311,27 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(result["suggestions"][0]["name"], "good-mic")
         self.assertEqual(result["suggestions"][0]["kind"], "source")
 
+    def test_probe_captures_both_sides_at_once(self):
+        spans = []
+
+        def fake_capture(device, seconds):
+            start = time.monotonic()
+            time.sleep(0.15)
+            spans.append((device, start, time.monotonic()))
+            return tone(0.05)
+
+        with mock.patch("vibetool.audio_devices.available", return_value=True), \
+                mock.patch("vibetool.audio_devices.resolve", return_value={
+                "mic": {"name": "mic", "description": "Mic", "default": True},
+                "system": {"name": "sink.monitor", "description": "Monitor",
+                           "default": True, "sink": "sink", "monitor": "sink.monitor"}}), \
+                mock.patch("vibetool.audio_devices.capture", side_effect=fake_capture):
+            result = audio_devices.probe("mic", "sink", seconds=0.2)
+        self.assertTrue(result["mic"]["ok"])
+        self.assertTrue(result["system"]["ok"])
+        first, second = spans
+        self.assertLess(max(first[1], second[1]), min(first[2], second[2]))
+
 
 class ConfigTests(unittest.TestCase):
     def test_defaults_and_migration(self):

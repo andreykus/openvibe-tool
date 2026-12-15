@@ -14,6 +14,7 @@ import json
 import math
 import shutil
 import subprocess
+import threading
 
 from .i18n import t
 
@@ -266,13 +267,34 @@ def _alternatives(kind, chosen):
     return ordered[:2]
 
 
+def _capture_both(mic, monitor, seconds):
+    """Capture the microphone and the monitor in one shared time window.
+
+    Sequential captures missed short sounds: a beep or a notification played
+    when the user pressed the check button ended before the output window
+    started, so a working output was reported as silent.
+    """
+    results = {}
+
+    def run(key, device):
+        results[key] = capture(device, seconds)
+
+    threads = [threading.Thread(target=run, args=("mic", mic), name="probe-mic"),
+               threading.Thread(target=run, args=("system", monitor), name="probe-system")]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    return results.get("mic", b""), results.get("system", b"")
+
+
 def probe(source, sink, seconds=1.5, alternative_seconds=1.0):
     """Short on-demand check of both selected sources, with a replacement hint."""
     if not available():
         raise ValueError(t("msg.callrec.unavailable"))
     resolved = resolve({"source": source, "sink": sink})
-    mic_data = capture(resolved["mic"]["name"], seconds)
-    system_data = capture(resolved["system"]["monitor"], seconds)
+    mic_data, system_data = _capture_both(resolved["mic"]["name"],
+                                          resolved["system"]["monitor"], seconds)
     result = {"duration_ms": int(seconds * 1000), "mic": _side(mic_data),
               "system": _side(system_data), "suggestions": []}
     for side, kind, chosen in (("mic", "sources", resolved["mic"]["name"]),
